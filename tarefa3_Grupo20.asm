@@ -28,4 +28,9 @@ _start:
     ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
     ; TODO: fechar os arquivos e encerrar com sys_exit
     jmp fim_programa
+fim_programa:
+    mov RAX,60
+    mov RDI,0
+    syscall
+
 
