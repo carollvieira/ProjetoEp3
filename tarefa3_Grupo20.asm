@@ -1,6 +1,32 @@
 
-; Esqueleto NASM x86-64 Linux
-
+;tarefa3_Grupo20.asm
+;Integrantes:
+;Mariana (preencha depois com o nusp)
+;Gui (preencher)
+;Eddy Rodrigues de Souza
+;Maria Carolina Sobral Vila Nova de Carvalho Vieira, Nusp:17863881
+;
+;Descrição da tarefa: O programa lê um arquivo de texto codificado em UTF-8 e grava_string_arquivo
+;isso em outro arquivo, ele grava o UNICODE de cada caractere, em hexadecimal com o prefixo 0x
+;
+;Montagem e execução do programa (Linux x86-64):
+;   nasm -f elf64 tarefa3_Grupo20.asm -o tarefa
+;   ld tarefa.o tarefa
+;   ./tarefa
+;
+;Convenção de chamada da pilha de funções
+;   -passa-se os parâmetros pela pilha, com 8 bytes 
+;   -Empilha do último parfa o primeiro parâmetro, dentro da função
+;   -Deve-se remover os parâmetros da pilha após o call (soma 8 x nºs de parâmetros ao RSP)
+;   -Valor de retorno fica em RAX
+;   
+; Mapa do arquivo:
+;1. Dados (.data e .bss) 
+;   2. Programa principal (_start) 
+;   3. Terminal: tamanho_string, le_string,escreve_string 
+;   4. Arquivos: abre_arquivo, fecha_arquivo,le_byte_arquivo, grava_string_arquivo
+;   5. UTF-8: decodifica_utf8 
+;   6. Hexadecimal: gera_string_hexadecimal
 global _start
 
 section .data
