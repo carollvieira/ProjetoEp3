@@ -1,5 +1,5 @@
 
-;tarefa3_Grupo20.asm
+;tarefa3-Grupo20.asm
 ;Integrantes:
 ;Mariana (preencha depois com o nusp)
 ;Gui (preencher)
@@ -117,7 +117,7 @@ escreve_string:
 ;le_string(char* buffer, int tam_max)
 ;Descrição: lê uma linha do teclado até o Enter ser apertado, ou até o limite
 ;Parâmetros: [PARAM1]= endereço da string 
-;            [PARM2]=tamanho máximo da string
+;            [PARAM2]=tamanho máximo da string
 ;Retorna em RAX: número de caracteres lidos
 ;ALtera: RAX
 
@@ -136,7 +136,7 @@ le_string:
 ;Altera: RAX
 ;Retorno: por meio de RAX, retorna o descritor do arquivo
 
-escreve_string:
+abre_arquivo:
     ;PARA FAZER: implementar
     ret
 
@@ -198,9 +198,8 @@ decodifica_utf8:
 ;            [PARAM2]=enedreço do buffer
 ;Altera:RAX
 ;Retorno: Nada
-
-gera_string_hexadecimal
+gera_string_hexadecimal:
     ;PARA FAZER: implementar
     ret
-    
+
 
