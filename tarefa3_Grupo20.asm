@@ -11,8 +11,8 @@
 ;
 ;Montagem e execução do programa (Linux x86-64):
 ;   nasm -f elf64 tarefa3-Grupo20.asm -o tarefa3.o
-;   ld -o tarefa.o tarefa3
-;   ./tarefa
+;   ld tarefa.o -o tarefa3
+;   ./tarefa3
 ;
 ;Convenção de chamada da pilha de funções
 ;   -passa-se os parâmetros pela pilha, com 8 bytes 
@@ -48,11 +48,11 @@
 
 ;Modos de utilização do open 
 %define MODO_LEITURA 0
-%define MODO_ESCRItA 577
+%define MODO_ESCRITA 577
 %define PERMISSOES 438
 
 ;parâmetros utilizados (por convenção)
-%define PARAM1 rbp§+16
+%define PARAM1 rbp+16
 %define PARAM2 rbp+24
 ;Quando for utilizar os parâmetros no código, lembre de utilizar entre colchetes
 
@@ -91,4 +91,116 @@ fim_programa:
     mov RDI,0
     syscall
 
+;Seção 3- Terminal
+;Responsável: Maria Carolina 
+;Funções: tamanho_string (auxiliar), escreve_string, le_string
+
+;tamanho_string(char* buffer)
+;Descrição: conta quantos bytes a string ocupa antes do NUL.
+;Parâmetros: [PARAM1]= endereço da string 
+;Retorno: RAX=quantidade de bytes (SEM NUL)
+;Altera: apenas RAX
+
+tamanho_string:
+    ;PARA FAZER: implementar
+    ret 
+
+;escreve_string(char* buffer)
+;Descrição: Escreve na tela uma string terminada em NUL
+;Parâmetros: [PARAM1]= endereço da string 
+;Altera: nada
+
+escreve_string:
+    ;PARA FAZER: implementar
+    ret
+
+;le_string(char* buffer, int tam_max)
+;Descrição: lê uma linha do teclado até o Enter ser apertado, ou até o limite
+;Parâmetros: [PARAM1]= endereço da string 
+;            [PARM2]=tamanho máximo da string
+;Retorna em RAX: número de caracteres lidos
+;ALtera: RAX
+
+le_string:
+    ;PARA FAZER: implementar
+    ret
+
+;Seção 4- Arquivos
+;Responsável: (vou colocar depois)
+;Funções: abre_arquivo,fecha_arquivo,le_byte_arquivo,grava_string_arquivo
+
+;abre_arquivo(char* nome_arquivo, int modo_abertura)
+;Descrição: Abre um arquivo com sys_open e usa PERMISSÕES como permissão
+;Parâmetros: [PARAM1] = enedereço do nome do arquivo
+;            [PARAM2] = modo de abertura (MODO_LEITURA ou MODO_ESCRITA)
+;Altera: RAX
+;Retorno: por meio de RAX, retorna o descritor do arquivo
+
+escreve_string:
+    ;PARA FAZER: implementar
+    ret
+
+;fecha_arquivo(int descritor_arquivo)
+;Descrição: Fecha um arquivo aberto, com sys_close
+;Parâmetros: [PARAM1] = descritor do arquivo
+;Altera: RAX
+;Retorno: nada
+
+fecha_arquivo:
+    ;PARA FAZER: implementar
+    ret
+
+;le_byte_arquivo(int descritor_arquivo, char* byte_arg)
+;Descrição: lê um byte do arquivo com sys_read e guarda o endereço 
+;Parâmetros: [PARAM1]= descritor do arquivo
+;            [PARAM2]= endereço de onde o byte será guardado
+;Altera: RAX
+;Retorno: bytes lidos, por meio de RAX
+
+le_byte_arquivo:
+    ;PARA FAZER: implementar
+    ret
+
+;grava_string_arquivo(int descritor_arquivo, char* buffer)
+;Descrição: grava no arquivo uma string, grava o LF, não grava NUL
+;Parâmetros: [PARAM1]= descritor do arquivo
+;            [PARAM2]=endereço da string
+;Altera:RAX
+;Retorno: nada
+
+grava_string_arquivo:
+    ;PARA FAZER: implementar
+    ret
+
+;Seção 5- UTF-8
+;Responsável: (vou colocar depois)
+;Funções: decodifica_utf8
+
+;decodifica_utf8(int descritor_arquivo, int primeiro_byte)
+;Descrição: descobre se a quantidade de bytes que o caractere vem, lê os bytes de continuação e reconstrói o code point
+;Parâmetros: [PARAM1]= descritor do arquivo de entrada
+;            [PARAM2]=primeiro byte do caractere
+;Altera:RAX
+;Retorno: Por meio de RAX:code point
+
+decodifica_utf8:
+    ;PARA FAZER: implementar
+    ret
+
+;Seção 6- Hexadecimal
+;Responsável: (vou colocar depois)
+;Funções: gera_string_hexadecimal
+
+;gera_string_hexadecimal(int valor, char* buffer)
+;Descrição: converte o valor para hexdecimal maiúsculo, com prefixo 0x, sem 0 a esquerda
+; e acrescenta LF, termina com NUL
+;Parâmetros: [PARAM1]= valor a converter 
+;            [PARAM2]=enedreço do buffer
+;Altera:RAX
+;Retorno: Nada
+
+gera_string_hexadecimal
+    ;PARA FAZER: implementar
+    ret
+    
 
