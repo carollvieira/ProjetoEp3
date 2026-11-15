@@ -10,9 +10,9 @@
 ;isso em outro arquivo, ele grava o UNICODE de cada caractere, em hexadecimal com o prefixo 0x
 ;
 ;Montagem e execução do programa (Linux x86-64):
-;   nasm -f elf64 tarefa3-Grupo20.asm -o tarefa3.o
-;   ld tarefa3.o -o tarefa3
-;   ./tarefa3
+;   make (monta e liga)
+;   ./tarefa3(executa)
+;   make clean (apaga os arquivos gerados)
 ;
 ;Convenção de chamada da pilha de funções
 ;   -passa-se os parâmetros pela pilha, com 8 bytes 
