@@ -102,8 +102,22 @@ fim_programa:
 ;Altera: apenas RAX
 
 tamanho_string:
-    ;PARA FAZER: implementar
-    ret 
+        push rbp
+        mov rbp, rsp
+        push rsi 
+
+        mov rsi,[PARAM1]
+        mov rax,0
+    .laco:
+        cmp byte [rsi+rax],0
+        je .fim
+        add rax, 1
+        jmp .laco
+    
+    .fim:
+        pop rsi
+        pop rbp
+        ret 
 
 ;escreve_string(char* buffer)
 ;Descrição: Escreve na tela uma string terminada em NUL
@@ -121,7 +135,7 @@ escreve_string:
 ;Retorna em RAX: número de caracteres lidos
 ;ALtera: RAX
 
-le_string:
+le_string: 
     ;PARA FAZER: implementar
     ret
 
