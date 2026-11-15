@@ -50,6 +50,7 @@
 %define MODO_LEITURA 0
 %define MODO_ESCRITA 577
 %define PERMISSOES 438
+%define TAM_NOME 256
 
 ;parâmetros utilizados (por convenção)
 %define PARAM1 rbp+16
@@ -82,6 +83,17 @@ _start:
     push rax
     call escreve_string
     add rsp,8
+    
+    push TAM_NOME
+    mov rax,nome_entrada
+    push rax
+    call le_string
+    add rsp,16
+    mov rax,nome_entrada
+    push rax
+    call escreve_string
+    add rsp,8
+    
     ; TODO: solicitar e ler nome do arquivo de saída
     ; TODO: abrir arquivos usando abre_arquivo
     ; TODO: loop de leitura byte a byte
@@ -163,7 +175,51 @@ escreve_string:
 ;Altera: RAX
 
 le_string: 
-    ;PARA FAZER: implementar
+    push rbp
+    mov rbp, rsp
+    push rdi
+    push rsi
+    push rdx
+    push rcx 
+    push r11
+    push rbx
+    push r12
+
+    mov rbx,[PARAM1]
+    mov r12,0
+
+    .laco:
+        mov rax,[PARAM2]
+        dec rax
+        cmp r12, rax 
+        jge .fim
+
+        mov rax,SYS_READ
+        mov rdi, STDIN
+        lea rsi, [rbx+r12]
+        mov rdx,1
+        syscall
+
+        cmp rax,0
+        jle .fim
+
+        cmp byte [rbx+r12],LF
+        je .fim
+
+        inc r12
+        jmp .laco
+    .fim:
+        mov byte [rbx+r12],0
+        mov rax,r12
+    
+    pop r12 
+    pop rbx
+    pop r11
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+    pop rbp
     ret
 
 ;Seção 4- Arquivos
