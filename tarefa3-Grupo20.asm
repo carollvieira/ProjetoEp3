@@ -50,6 +50,8 @@
 %define MODO_LEITURA 0
 %define MODO_ESCRITA 577
 %define PERMISSOES 438
+
+;Tamanho dos buffers
 %define TAM_NOME 256
 
 ;parâmetros utilizados (por convenção)
@@ -67,8 +69,8 @@ section .data
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
 
 section .bss
-    nome_entrada resb 256
-    nome_saida   resb 256
+    nome_entrada resb TAM_NOME
+    nome_saida   resb TAM_NOME
     byte_arq     resb 1
     buffer_hex   resb 16
     descr_entrada resq 1
@@ -78,23 +80,32 @@ section .bss
 section .text
 
 _start:
-    ;Mostra a mensagem e pede o arquivo de entrada
+    ;mostra a mensagem e pede o arquivo de entrada
     mov rax,msg_entrada
     push rax
     call escreve_string
     add rsp,8
-    
+
+    ;lê o nome do arquivo de entrada
     push TAM_NOME
     mov rax,nome_entrada
     push rax
     call le_string
     add rsp,16
-    mov rax,nome_entrada
+
+    ;mostra a mensagem pedindo o arquivo de saída
+    mov rax,msg_saida
     push rax
     call escreve_string
     add rsp,8
-    
-    ; TODO: solicitar e ler nome do arquivo de saída
+
+    ;lê o nome do arquivo de saída
+    push TAM_NOME
+    mov rax,nome_saida
+    push rax
+    call le_string
+    add rsp,16
+
     ; TODO: abrir arquivos usando abre_arquivo
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
@@ -138,7 +149,7 @@ tamanho_string:
 ;escreve_string(char* buffer)
 ;Descrição: Escreve na tela uma string terminada em NUL
 ;Parâmetros: [PARAM1]= endereço da string 
-;Altera: apensa RAX
+;Altera: apenas RAX
 
 escreve_string:
     push rbp
@@ -250,7 +261,7 @@ fecha_arquivo:
 ;le_byte_arquivo(int descritor_arquivo, char* byte_arq)
 ;Descrição: lê um byte do arquivo com sys_read e guarda o endereço 
 ;Parâmetros: [PARAM1]= descritor do arquivo
-;            [PARAM2]= endereço de onde o byte do endereço recebido
+;            [PARAM2]= endereço onde o byte lido será guardado
 ;Altera: RAX
 ;Retorno: bytes lidos, por meio de RAX
 
@@ -289,10 +300,10 @@ decodifica_utf8:
 ;Funções: gera_string_hexadecimal
 
 ;gera_string_hexadecimal(int valor, char* buffer)
-;Descrição: converte o valor para hexdecimal maiúsculo, com prefixo 0x, sem 0 à esquerda
+;Descrição: converte o valor para hexadecimal maiúsculo, com prefixo 0x, sem 0 à esquerda
 ; e acrescenta LF, termina com NUL
 ;Parâmetros: [PARAM1]= valor a converter 
-;            [PARAM2]=enedereço do buffer
+;            [PARAM2]=endereço do buffer
 ;Altera:RAX
 ;Retorno: Nada
 gera_string_hexadecimal:
