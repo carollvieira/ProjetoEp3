@@ -3,7 +3,7 @@
 ;Integrantes:
 ;Mariana (preencha depois com o nusp)
 ;Gui (preencher)
-;Eddy Rodrigues de Souza
+;Eddy Rodrigues de Sousa, Nusp:17870076
 ;Maria Carolina Sobral Vila Nova de Carvalho Vieira, Nusp:17863881
 ;
 ;Descrição da tarefa: O programa lê um arquivo de texto codificado em UTF-8 e grava
@@ -64,6 +64,7 @@ global _start
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
+    tabela db '0123456789ABCDEF'
 
 section .bss
     nome_entrada resb 256
@@ -73,9 +74,8 @@ section .bss
     descr_entrada resq 1
     descr_saida   resq 1
     code_point    resq 1
-
 section .text
-
+%ifndef TESTE
 _start:
     ; TODO: solicitar e ler nome do arquivo de entrada
     ; TODO: solicitar e ler nome do arquivo de saída
@@ -90,7 +90,7 @@ fim_programa:
     mov RAX,SYS_EXIT
     mov RDI,0
     syscall
-
+%endif 
 ;Seção 3- Terminal
 ;Responsável: Maria Carolina 
 ;Funções: tamanho_string (auxiliar), escreve_string, le_string
@@ -196,10 +196,91 @@ decodifica_utf8:
 ; e acrescenta LF, termina com NUL
 ;Parâmetros: [PARAM1]= valor a converter 
 ;            [PARAM2]=enedreço do buffer
-;Altera:RAX
+;Altera: nada 
 ;Retorno: Nada
 gera_string_hexadecimal:
-    ;PARA FAZER: implementar
-    ret
+
+push rbp 
+mov rbp, rsp 
+
+;salvando os registradores que serão utilizados: 
+
+push rbx
+push rcx
+push r8
+push r10 
+push r12 
+push r13 
+push r14 
+push r15
+
+mov r15, [PARAM2] ;;recebe o enredeço do buffer 
+
+mov byte [r15], '0' ;;prefixo 
+inc r15 ;avança o ponteiro
+
+mov byte [r15], 'x' ;;prefixo
+inc r15
+;;R8 = valor original
+mov r8, [PARAM1]
+;;R12 = achou_digito
+mov r12, 0
+;;R13 = nibble extarido
+;;R14 = deslocamento 
+mov r14, 20
+;;R15 = posicao atual no buffer
+;;RBX = endereço na tabela 
+lea rbx, [rel tabela]
+;;R10B = caractere hexadecimal extraído da tabela
+
+.prox_nibble:
+
+mov r13, r8         ;;copiamos o numero original
+mov rcx, R14        ;;copiamos o deslocamentm em RCX
+shr r13, cl         ;;shr desloca o valor para a direita
+and r13, 0xF        ;;mantem somente os quatro bits menos significativos
 
 
+cmp r13, 0 ;; d!= 0
+jne .escreve_digito 
+
+cmp r12, 0 ;; achou_digito == true
+jne .escreve_digito 
+
+cmp r14, 0            ;;último nibble
+je .escreve_digito
+
+jmp .atualiza_nibble 
+
+.escreve_digito:
+mov r12, 1            ;; achou digito := true
+mov r10b, [rbx + r13] ;;ler um byte da memoria na posicao indicada pelo endereço da tabela + índice R13 
+mov [r15], r10b
+inc r15               ;;armazena o caracter no buffer
+
+.atualiza_nibble:
+
+cmp r14, 0            ;;se o deslocamento chegou em 0 
+je .sai                
+
+sub r14, 4            ;;desloca 
+jmp .prox_nibble
+
+.sai:
+
+mov byte [r15], 0x0A  ;; adiciona a quebra de linha e o terminador no buffer
+inc r15 
+
+mov byte [r15], 0 
+
+pop r15 
+pop r14
+pop r13
+pop r12
+pop r10
+pop r8
+pop rcx 
+pop rbx 
+
+pop rbp 
+ret
