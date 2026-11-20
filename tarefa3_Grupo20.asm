@@ -1,7 +1,7 @@
 
 ;tarefa3_Grupo20.asm
 ;Integrantes:
-;Mariana (preencha depois com o nusp)
+;Mariana Keiko Ishiy Correa, Nusp: 17913330
 ;Gui (preencher)
 ;Eddy Rodrigues de Souza
 ;Maria Carolina Sobral Vila Nova de Carvalho Vieira, Nusp:17863881
