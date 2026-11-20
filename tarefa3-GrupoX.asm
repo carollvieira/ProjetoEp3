@@ -145,15 +145,15 @@ grava_string_arquivo:
     push rsi
     push rdx
 
-    mov rdi, [rbp + 16]
-    mov rsi, [rbp + 24]
-    
-    push qword [rbp + 24] ;sobe como ultimo argumento da pilha o endereco de onde comeca a string pra ir de argumento pra funcao tamanho
+    psuh qword [rbp + 24]
     call tamanho_string
     add rsp, 8
 
     mov rdx, rax
-    mov rax, 1
+
+    mov rdi, [rbp + 16] ;descritor
+    mov rsi, [rbp + 24] ;endereco da string
+    mov rax, 1  ;codigo de syscall de escrita
 
     syscall
 
