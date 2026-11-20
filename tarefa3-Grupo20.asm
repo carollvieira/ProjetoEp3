@@ -1,18 +1,17 @@
-
 ;tarefa3-Grupo20.asm
 ;Integrantes:
-;Mariana (preencha depois com o nusp)
-;Gui (preencher)
-;Eddy Rodrigues de Sousa, Nusp:17870076
+;Mariana Keiko Ishiy Côrrea
+;Luíz Guilherme de Oliveira Pelucio
+;Eddy Rodrigues de Sousa
 ;Maria Carolina Sobral Vila Nova de Carvalho Vieira, Nusp:17863881
 ;
 ;Descrição da tarefa: O programa lê um arquivo de texto codificado em UTF-8 e grava
 ;isso em outro arquivo, ele grava o UNICODE de cada caractere, em hexadecimal com o prefixo 0x
 ;
 ;Montagem e execução do programa (Linux x86-64):
-;   nasm -f elf64 tarefa3-Grupo20.asm -o tarefa3.o
-;   ld tarefa.o -o tarefa3
-;   ./tarefa3
+;   make (monta e liga)
+;   ./tarefa3(executa)
+;   make clean (apaga os arquivos gerados)
 ;
 ;Convenção de chamada da pilha de funções
 ;   -passa-se os parâmetros pela pilha, com 8 bytes 
@@ -51,6 +50,9 @@
 %define MODO_ESCRITA 577
 %define PERMISSOES 438
 
+;Tamanho dos buffers
+%define TAM_NOME 256
+
 ;parâmetros utilizados (por convenção)
 %define PARAM1 rbp+16
 %define PARAM2 rbp+24
@@ -64,21 +66,48 @@ global _start
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
-    tabela db '0123456789ABCDEF'
+    tabela      db '0123456789ABCDEF'
 
 section .bss
-    nome_entrada resb 256
-    nome_saida   resb 256
+    nome_entrada resb TAM_NOME
+    nome_saida   resb TAM_NOME
     byte_arq     resb 1
     buffer_hex   resb 16
     descr_entrada resq 1
     descr_saida   resq 1
     code_point    resq 1
+
 section .text
+
+;Os testes isolados (pasta testes/) definem TESTE e têm o próprio _start
 %ifndef TESTE
 _start:
-    ; TODO: solicitar e ler nome do arquivo de entrada
-    ; TODO: solicitar e ler nome do arquivo de saída
+    ;mostra a mensagem e pede o arquivo de entrada
+    mov rax,msg_entrada
+    push rax
+    call escreve_string
+    add rsp,8
+
+    ;lê o nome do arquivo de entrada
+    push TAM_NOME
+    mov rax,nome_entrada
+    push rax
+    call le_string
+    add rsp,16
+
+    ;mostra a mensagem pedindo o arquivo de saída
+    mov rax,msg_saida
+    push rax
+    call escreve_string
+    add rsp,8
+
+    ;lê o nome do arquivo de saída
+    push TAM_NOME
+    mov rax,nome_saida
+    push rax
+    call le_string
+    add rsp,16
+
     ; TODO: abrir arquivos usando abre_arquivo
     ; TODO: loop de leitura byte a byte
     ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
@@ -90,7 +119,8 @@ fim_programa:
     mov RAX,SYS_EXIT
     mov RDI,0
     syscall
-%endif 
+%endif
+
 ;Seção 3- Terminal
 ;Responsável: Maria Carolina 
 ;Funções: tamanho_string (auxiliar), escreve_string, le_string
@@ -102,16 +132,53 @@ fim_programa:
 ;Altera: apenas RAX
 
 tamanho_string:
-    ;PARA FAZER: implementar
-    ret 
+        push rbp
+        mov rbp, rsp
+        push rsi 
+
+        mov rsi,[PARAM1]
+        mov rax,0
+    .laco:
+        cmp byte [rsi+rax],0
+        je .fim
+        add rax, 1
+        jmp .laco
+    
+    .fim:
+        pop rsi
+        pop rbp
+        ret 
 
 ;escreve_string(char* buffer)
 ;Descrição: Escreve na tela uma string terminada em NUL
 ;Parâmetros: [PARAM1]= endereço da string 
-;Altera: nada
+;Altera: apenas RAX
 
 escreve_string:
-    ;PARA FAZER: implementar
+    push rbp
+    mov rbp,rsp
+    push RDI
+    push rsi
+    push rdx
+    push RCX
+    push r11
+
+    push qword [PARAM1]
+    call tamanho_string
+    add rsp,8
+
+    mov rdx,rax
+    mov rax,SYS_WRITE
+    mov rdi,STDOUT
+    mov rsi,[PARAM1]
+    syscall
+
+    pop r11
+    pop RCX
+    pop rdx
+    pop rsi
+    pop rdi
+    pop rbp
     ret
 
 ;le_string(char* buffer, int tam_max)
@@ -119,10 +186,54 @@ escreve_string:
 ;Parâmetros: [PARAM1]= endereço da string 
 ;            [PARAM2]=tamanho máximo da string
 ;Retorna em RAX: número de caracteres lidos
-;ALtera: RAX
+;Altera: RAX
 
-le_string:
-    ;PARA FAZER: implementar
+le_string: 
+    push rbp
+    mov rbp, rsp
+    push rdi
+    push rsi
+    push rdx
+    push rcx 
+    push r11
+    push rbx
+    push r12
+
+    mov rbx,[PARAM1]
+    mov r12,0
+
+    .laco:
+        mov rax,[PARAM2]
+        dec rax
+        cmp r12, rax 
+        jge .fim
+
+        mov rax,SYS_READ
+        mov rdi, STDIN
+        lea rsi, [rbx+r12]
+        mov rdx,1
+        syscall
+
+        cmp rax,0
+        jle .fim
+
+        cmp byte [rbx+r12],LF
+        je .fim
+
+        inc r12
+        jmp .laco
+    .fim:
+        mov byte [rbx+r12],0
+        mov rax,r12
+    
+    pop r12 
+    pop rbx
+    pop r11
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+    pop rbp
     ret
 
 ;Seção 4- Arquivos
@@ -130,8 +241,8 @@ le_string:
 ;Funções: abre_arquivo,fecha_arquivo,le_byte_arquivo,grava_string_arquivo
 
 ;abre_arquivo(char* nome_arquivo, int modo_abertura)
-;Descrição: Abre um arquivo com sys_open e usa PERMISSÕES como permissão
-;Parâmetros: [PARAM1] = enedereço do nome do arquivo
+;Descrição: Abre um arquivo com sys_open e usa PERMISSOES como permissão
+;Parâmetros: [PARAM1] = endereço do nome do arquivo
 ;            [PARAM2] = modo de abertura (MODO_LEITURA ou MODO_ESCRITA)
 ;Altera: RAX
 ;Retorno: por meio de RAX, retorna o descritor do arquivo
@@ -150,10 +261,10 @@ fecha_arquivo:
     ;PARA FAZER: implementar
     ret
 
-;le_byte_arquivo(int descritor_arquivo, char* byte_arg)
+;le_byte_arquivo(int descritor_arquivo, char* byte_arq)
 ;Descrição: lê um byte do arquivo com sys_read e guarda o endereço 
 ;Parâmetros: [PARAM1]= descritor do arquivo
-;            [PARAM2]= endereço de onde o byte será guardado
+;            [PARAM2]= endereço onde o byte lido será guardado
 ;Altera: RAX
 ;Retorno: bytes lidos, por meio de RAX
 
@@ -177,7 +288,7 @@ grava_string_arquivo:
 ;Funções: decodifica_utf8
 
 ;decodifica_utf8(int descritor_arquivo, int primeiro_byte)
-;Descrição: descobre se a quantidade de bytes que o caractere vem, lê os bytes de continuação e reconstrói o code point
+;Descrição: descobre se a quantidade de bytes que o caractere ocupa, lê os bytes de continuação e reconstrói o code point
 ;Parâmetros: [PARAM1]= descritor do arquivo de entrada
 ;            [PARAM2]=primeiro byte do caractere
 ;Altera:RAX
@@ -188,99 +299,94 @@ decodifica_utf8:
     ret
 
 ;Seção 6- Hexadecimal
-;Responsável: (vou colocar depois)
+;Responsável: Eddy
 ;Funções: gera_string_hexadecimal
 
 ;gera_string_hexadecimal(int valor, char* buffer)
-;Descrição: converte o valor para hexdecimal maiúsculo, com prefixo 0x, sem 0 a esquerda
+;Descrição: converte o valor para hexadecimal maiúsculo, com prefixo 0x, sem 0 à esquerda
 ; e acrescenta LF, termina com NUL
 ;Parâmetros: [PARAM1]= valor a converter 
-;            [PARAM2]=enedreço do buffer
-;Altera: nada 
+;            [PARAM2]=endereço do buffer
+;Altera: nada
 ;Retorno: Nada
 gera_string_hexadecimal:
 
-push rbp 
-mov rbp, rsp 
+    push rbp 
+    mov rbp, rsp 
 
-;salvando os registradores que serão utilizados: 
+    ;salvando os registradores que serão utilizados: 
+    push rbx
+    push rcx
+    push r8
+    push r10 
+    push r12 
+    push r13 
+    push r14 
+    push r15
 
-push rbx
-push rcx
-push r8
-push r10 
-push r12 
-push r13 
-push r14 
-push r15
+    mov r15, [PARAM2]   ;;recebe o endereço do buffer 
 
-mov r15, [PARAM2] ;;recebe o enredeço do buffer 
+    mov byte [r15], '0' ;;prefixo 
+    inc r15             ;;avança o ponteiro
 
-mov byte [r15], '0' ;;prefixo 
-inc r15 ;avança o ponteiro
+    mov byte [r15], 'x' ;;prefixo
+    inc r15
 
-mov byte [r15], 'x' ;;prefixo
-inc r15
-;;R8 = valor original
-mov r8, [PARAM1]
-;;R12 = achou_digito
-mov r12, 0
-;;R13 = nibble extarido
-;;R14 = deslocamento 
-mov r14, 20
-;;R15 = posicao atual no buffer
-;;RBX = endereço na tabela 
-lea rbx, [rel tabela]
-;;R10B = caractere hexadecimal extraído da tabela
+    ;;R8 = valor original
+    mov r8, [PARAM1]
+    ;;R12 = achou_digito
+    mov r12, 0
+    ;;R13 = nibble extraído
+    ;;R14 = deslocamento (20 = nibble mais significativo de 0x10FFFF)
+    mov r14, 20
+    ;;R15 = posição atual no buffer
+    ;;RBX = endereço da tabela
+    lea rbx, [rel tabela]
+    ;;R10B = caractere hexadecimal extraído da tabela
 
 .prox_nibble:
+    mov r13, r8         ;;copiamos o número original
+    mov rcx, r14        ;;copiamos o deslocamento em RCX
+    shr r13, cl         ;;shr desloca o valor para a direita
+    and r13, 0xF        ;;mantém somente os quatro bits menos significativos
 
-mov r13, r8         ;;copiamos o numero original
-mov rcx, R14        ;;copiamos o deslocamentm em RCX
-shr r13, cl         ;;shr desloca o valor para a direita
-and r13, 0xF        ;;mantem somente os quatro bits menos significativos
+    cmp r13, 0          ;;d != 0
+    jne .escreve_digito 
 
+    cmp r12, 0          ;;achou_digito == true
+    jne .escreve_digito 
 
-cmp r13, 0 ;; d!= 0
-jne .escreve_digito 
+    cmp r14, 0          ;;último nibble
+    je .escreve_digito
 
-cmp r12, 0 ;; achou_digito == true
-jne .escreve_digito 
-
-cmp r14, 0            ;;último nibble
-je .escreve_digito
-
-jmp .atualiza_nibble 
+    jmp .atualiza_nibble 
 
 .escreve_digito:
-mov r12, 1            ;; achou digito := true
-mov r10b, [rbx + r13] ;;ler um byte da memoria na posicao indicada pelo endereço da tabela + índice R13 
-mov [r15], r10b
-inc r15               ;;armazena o caracter no buffer
+    mov r12, 1            ;;achou_digito := true
+    mov r10b, [rbx + r13] ;;lê o caractere da tabela na posição R13
+    mov [r15], r10b       ;;armazena o caractere no buffer
+    inc r15
 
 .atualiza_nibble:
+    cmp r14, 0            ;;se o deslocamento chegou em 0 
+    je .sai                
 
-cmp r14, 0            ;;se o deslocamento chegou em 0 
-je .sai                
-
-sub r14, 4            ;;desloca 
-jmp .prox_nibble
+    sub r14, 4            ;;próximo nibble
+    jmp .prox_nibble
 
 .sai:
+    mov byte [r15], 0x0A  ;;adiciona a quebra de linha e o terminador no buffer
+    inc r15 
+    mov byte [r15], 0 
 
-mov byte [r15], 0x0A  ;; adiciona a quebra de linha e o terminador no buffer
-inc r15 
+    pop r15 
+    pop r14
+    pop r13
+    pop r12
+    pop r10
+    pop r8
+    pop rcx 
+    pop rbx 
 
-mov byte [r15], 0 
-
-pop r15 
-pop r14
-pop r13
-pop r12
-pop r10
-pop r8
-pop rcx 
-pop rbx 
-
-pop rbp 
-ret
+    pop rbp 
+    ret
