@@ -1,21 +1,21 @@
 
-;tarefa3_Grupo20.asm
+;tarefa3-Grupo20.asm
 ;Integrantes:
 ;Mariana Keiko Ishiy Correa, Nusp: 17913330
-;Gui (preencher)
-;Eddy Rodrigues de Souza
+;Luíz Guilherme de Oliveira Pelucio
+;Eddy Rodrigues de Sousa
 ;Maria Carolina Sobral Vila Nova de Carvalho Vieira, Nusp:17863881
 ;
 ;Descrição da tarefa: O programa lê um arquivo de texto codificado em UTF-8 e grava
 ;isso em outro arquivo, ele grava o UNICODE de cada caractere, em hexadecimal com o prefixo 0x
 ;
 ;Montagem e execução do programa (Linux x86-64):
-;   nasm -f elf64 tarefa3-Grupo20.asm -o tarefa3.o
-;   ld tarefa.o -o tarefa3
-;   ./tarefa3
+;   make (monta e liga)
+;   ./tarefa3(executa)
+;   make clean (apaga os arquivos gerados)
 ;
 ;Convenção de chamada da pilha de funções
-;   -passa-se os parâmetros pela pilha, com 8 bytes 
+;   -passa-se os parâmetros pela pilha, com 8 bytes
 ;   -Empilha do último para o primeiro parâmetro, dentro da função
 ;   -Deve-se remover os parâmetros da pilha após o call (soma 8 x nºs de parâmetros ao RSP)
 ;   -Valor de retorno fica em RAX
@@ -23,13 +23,13 @@
 ;   -A função vai salvar e restaurar os registradores, menos RAX;
 ;   -A syscall vai alterar RCX e R11
 
-;   
+;
 ; Mapa do arquivo:
-;1. Dados (.data e .bss) 
-;   2. Programa principal (_start) 
-;   3. Terminal: tamanho_string, le_string,escreve_string 
+;1. Dados (.data e .bss)
+;   2. Programa principal (_start)
+;   3. Terminal: tamanho_string, le_string,escreve_string
 ;   4. Arquivos: abre_arquivo, fecha_arquivo,le_byte_arquivo, grava_string_arquivo
-;   5. UTF-8: decodifica_utf8 
+;   5. UTF-8: decodifica_utf8
 ;   6. Hexadecimal: gera_string_hexadecimal
 ;
 ;Definição de constantes utilizadas!
@@ -41,15 +41,18 @@
 %define SYS_CLOSE 3
 %define SYS_EXIT 60
 
-;Caracteres e descritores 
+;Caracteres e descritores
 %define STDIN 0
 %define STDOUT 1
 %define LF 10
 
-;Modos de utilização do open 
+;Modos de utilização do open
 %define MODO_LEITURA 0
 %define MODO_ESCRITA 577
 %define PERMISSOES 438
+
+;Tamanho dos buffers
+%define TAM_NOME 256
 
 ;parâmetros utilizados (por convenção)
 %define PARAM1 rbp+16
@@ -64,10 +67,10 @@ global _start
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
-    msg_erro_abertura db Ërro ao abrir o arquivo", 10, 0
+    msg_erro_abertura db "Erro ao abrir o arquivo", LF, 0
 section .bss
-    nome_entrada resb 256
-    nome_saida   resb 256
+    nome_entrada resb TAM_NOME
+    nome_saida   resb TAM_NOME
     byte_arq     resb 1
     buffer_hex   resb 16
     descr_entrada resq 1
@@ -76,16 +79,33 @@ section .bss
 
 section .text
 
-_start:
-    
-_start:
-    ; A Pessoa 1 implementara a leitura dos nomes.
-    ; A abertura deve ocorrer depois dessa leitura.
 
-    ; TODO P1: solicitar e ler nome do arquivo de entrada
-    ; TODO P1: solicitar e ler nome do arquivo de saida
+_start:
+    ; P1: solicita e le o nome do arquivo de entrada
+    mov rax, msg_entrada
+    push rax
+    call escreve_string
+    add rsp, 8
 
-    ; P2: abre o arquivo de entrada para leitura
+    push TAM_NOME
+    mov rax, nome_entrada
+    push rax
+    call le_string
+    add rsp, 16
+
+    ; P1: solicita e le o nome do arquivo de saida
+    mov rax, msg_saida
+    push rax
+    call escreve_string
+    add rsp, 8
+
+    push TAM_NOME
+    mov rax, nome_saida
+    push rax
+    call le_string
+    add rsp, 16
+
+    ; P2: abre o arquivo de entrada
     push qword MODO_LEITURA
     push nome_entrada
     call abre_arquivo
@@ -95,7 +115,7 @@ _start:
     jl erro_abertura
     mov [descr_entrada], rax
 
-    ; P2: abre o arquivo de saida para escrita
+    ; P2: abre o arquivo de saida
     push qword MODO_ESCRITA
     push nome_saida
     call abre_arquivo
@@ -105,12 +125,21 @@ _start:
     jl erro_abertura_saida
     mov [descr_saida], rax
 
-    ; TODO P3: implementar o loop de decodificacao UTF-8
+    ; TODO P3: implementar o loop UTF-8
     ; TODO P3: chamar gera_string_hexadecimal
     ; TODO P3: chamar grava_string_arquivo
 
-    ; TODO: fechar os arquivos no caminho de sucesso
+    ; Fecha os arquivos no caminho de sucesso
+    push qword [descr_saida]
+    call fecha_arquivo
+    add rsp, 8
+
+    push qword [descr_entrada]
+    call fecha_arquivo
+    add rsp, 8
+
     jmp fim_programa
+
 
 erro_abertura_saida:
     ; Fecha a entrada antes de tratar o erro da saida
@@ -134,37 +163,118 @@ fim_programa:
     syscall
 
 ;Seção 3- Terminal
-;Responsável: Maria Carolina 
+;Responsável: Maria Carolina
 ;Funções: tamanho_string (auxiliar), escreve_string, le_string
 
 ;tamanho_string(char* buffer)
 ;Descrição: conta quantos bytes a string ocupa antes do NUL.
-;Parâmetros: [PARAM1]= endereço da string 
+;Parâmetros: [PARAM1]= endereço da string
 ;Retorno: RAX=quantidade de bytes (SEM NUL)
 ;Altera: apenas RAX
 
 tamanho_string:
-    ;PARA FAZER: implementar
-    ret 
+        push rbp
+        mov rbp, rsp
+        push rsi
+
+        mov rsi,[PARAM1]
+        mov rax,0
+    .laco:
+        cmp byte [rsi+rax],0
+        je .fim
+        add rax, 1
+        jmp .laco
+
+    .fim:
+        pop rsi
+        pop rbp
+        ret
 
 ;escreve_string(char* buffer)
 ;Descrição: Escreve na tela uma string terminada em NUL
-;Parâmetros: [PARAM1]= endereço da string 
-;Altera: nada
+;Parâmetros: [PARAM1]= endereço da string
+;Altera: apenas RAX
 
 escreve_string:
-    ;PARA FAZER: implementar
+    push rbp
+    mov rbp,rsp
+    push RDI
+    push rsi
+    push rdx
+    push RCX
+    push r11
+
+    push qword [PARAM1]
+    call tamanho_string
+    add rsp,8
+
+    mov rdx,rax
+    mov rax,SYS_WRITE
+    mov rdi,STDOUT
+    mov rsi,[PARAM1]
+    syscall
+
+    pop r11
+    pop RCX
+    pop rdx
+    pop rsi
+    pop rdi
+    pop rbp
     ret
 
 ;le_string(char* buffer, int tam_max)
 ;Descrição: lê uma linha do teclado até o Enter ser apertado, ou até o limite
-;Parâmetros: [PARAM1]= endereço da string 
-;            [PARM2]=tamanho máximo da string
+;Parâmetros: [PARAM1]= endereço da string
+;            [PARAM2]=tamanho máximo da string
 ;Retorna em RAX: número de caracteres lidos
-;ALtera: RAX
+;Altera: RAX
 
 le_string:
-    ;PARA FAZER: implementar
+    push rbp
+    mov rbp, rsp
+    push rdi
+    push rsi
+    push rdx
+    push rcx
+    push r11
+    push rbx
+    push r12
+
+    mov rbx,[PARAM1]
+    mov r12,0
+
+    .laco:
+        mov rax,[PARAM2]
+        dec rax
+        cmp r12, rax
+        jge .fim
+
+        mov rax,SYS_READ
+        mov rdi, STDIN
+        lea rsi, [rbx+r12]
+        mov rdx,1
+        syscall
+
+        cmp rax,0
+        jle .fim
+
+        cmp byte [rbx+r12],LF
+        je .fim
+
+        inc r12
+        jmp .laco
+    .fim:
+        mov byte [rbx+r12],0
+        mov rax,r12
+
+    pop r12
+    pop rbx
+    pop r11
+    pop rcx
+    pop rdx
+    pop rsi
+    pop rdi
+    pop rbp
     ret
 
 ;Seção 4- Arquivos
@@ -181,7 +291,7 @@ le_string:
 abre_arquivo:
 
 ;rsp guarda o endereco do topo da pilha, rbp guarda o ponto de referencia fixo p encontrar infos na pilha
-    push rbp 
+    push rbp
     mov rbp, rsp
 
 ;guarda o que tinha nos registradores antes de chamar a funcao
@@ -194,10 +304,10 @@ abre_arquivo:
 ; Prepara os argumentos da syscall open
     mov rax, 2 ; syscall abrir arquivo
     mov rdi, [rbp + 16] ;1 argumento nome
-    mov rsi, [rbp + 24] ;2 argumento modo 
+    mov rsi, [rbp + 24] ;2 argumento modo
     mov rdx, 438 ;3 argumento permissoes 0666 em octal
-    
-    syscall 
+
+    syscall
 
 ;devolve os registradores como estavam antes menos rax que agora devolve ou um codigo de erro ou um descritor de arquivo
     pop r11
@@ -220,7 +330,7 @@ fecha_arquivo:
 
     push rbp
     mov rbp, rsp
-    
+
     push rdi
     push r11
     push rcx
@@ -230,7 +340,7 @@ fecha_arquivo:
     mov rdi, [rbp + 16]
 
     syscall
-    
+
     pop rcx
     pop r11
     pop rdi
@@ -270,7 +380,7 @@ le_byte_arquivo:
     pop rsi
     pop rdx
     pop rbp
-    ret 
+    ret
 
 
 ;grava_string_arquivo(int descritor_arquivo, char* buffer)
@@ -316,7 +426,7 @@ grava_string_arquivo:
 ;Funções: decodifica_utf8
 
 ;decodifica_utf8(int descritor_arquivo, int primeiro_byte)
-;Descrição: descobre se a quantidade de bytes que o caractere vem, lê os bytes de continuação e reconstrói o code point
+;Descrição: descobre se a quantidade de bytes que o caractere ocupa, lê os bytes de continuação e reconstrói o code point
 ;Parâmetros: [PARAM1]= descritor do arquivo de entrada
 ;            [PARAM2]=primeiro byte do caractere
 ;Altera:RAX
@@ -331,15 +441,14 @@ decodifica_utf8:
 ;Funções: gera_string_hexadecimal
 
 ;gera_string_hexadecimal(int valor, char* buffer)
-;Descrição: converte o valor para hexdecimal maiúsculo, com prefixo 0x, sem 0 a esquerda
+;Descrição: converte o valor para hexadecimal maiúsculo, com prefixo 0x, sem 0 à esquerda
 ; e acrescenta LF, termina com NUL
-;Parâmetros: [PARAM1]= valor a converter 
-;            [PARAM2]=enedreço do buffer
+;Parâmetros: [PARAM1]= valor a converter
+;            [PARAM2]=endereço do buffer
 ;Altera:RAX
 ;Retorno: Nada
-
 gera_string_hexadecimal:
     ;PARA FAZER: implementar
     ret
-    
+
 
