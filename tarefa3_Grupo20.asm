@@ -64,7 +64,7 @@ global _start
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
-
+    msg_erro_abertura db Ërro ao abrir o arquivo", 10, 0
 section .bss
     nome_entrada resb 256
     nome_saida   resb 256
@@ -77,15 +77,57 @@ section .bss
 section .text
 
 _start:
-    ; TODO: solicitar e ler nome do arquivo de entrada
-    ; TODO: solicitar e ler nome do arquivo de saída
-    ; TODO: abrir arquivos usando abre_arquivo
-    ; TODO: loop de leitura byte a byte
-    ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
-    ; TODO: combinar bits para reconstruir o code point
-    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-    ; TODO: fechar os arquivos e encerrar com sys_exit
+    
+_start:
+    ; A Pessoa 1 implementara a leitura dos nomes.
+    ; A abertura deve ocorrer depois dessa leitura.
+
+    ; TODO P1: solicitar e ler nome do arquivo de entrada
+    ; TODO P1: solicitar e ler nome do arquivo de saida
+
+    ; P2: abre o arquivo de entrada para leitura
+    push qword MODO_LEITURA
+    push nome_entrada
+    call abre_arquivo
+    add rsp, 16
+
+    cmp rax, 0
+    jl erro_abertura
+    mov [descr_entrada], rax
+
+    ; P2: abre o arquivo de saida para escrita
+    push qword MODO_ESCRITA
+    push nome_saida
+    call abre_arquivo
+    add rsp, 16
+
+    cmp rax, 0
+    jl erro_abertura_saida
+    mov [descr_saida], rax
+
+    ; TODO P3: implementar o loop de decodificacao UTF-8
+    ; TODO P3: chamar gera_string_hexadecimal
+    ; TODO P3: chamar grava_string_arquivo
+
+    ; TODO: fechar os arquivos no caminho de sucesso
     jmp fim_programa
+
+erro_abertura_saida:
+    ; Fecha a entrada antes de tratar o erro da saida
+    push qword [descr_entrada]
+    call fecha_arquivo
+    add rsp, 8
+
+erro_abertura:
+    ; Exibe mensagem e encerra com codigo de erro
+    push msg_erro_abertura
+    call escreve_string
+    add rsp, 8
+
+    mov rax, SYS_EXIT
+    mov rdi, 1
+    syscall
+
 fim_programa:
     mov RAX,SYS_EXIT
     mov RDI,0
