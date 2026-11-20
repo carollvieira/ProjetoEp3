@@ -65,9 +65,18 @@ mov [descr_saida], rax
 ; ========================================
 ; PESSOA 2 - MANIPULACAO DE ARQUIVOS
 ; ========================================
-
+; ----------------------------------------
 ; abre_arquivo(nome, modo)
-; Retorna o descritor em RAX ou um erro negativo
+; abre um arquivo usando a syscall open(2)
+;
+; Parametros:
+;   nome: endereco da string com o nome do arquivo
+;   modo: 0 para leitura, 577 para escrita
+;
+; Retorno em RAX:
+;   >=0: descritor de arquivo
+;   <0: erro de abertura
+; ----------------------------------------
 
 abre_arquivo:
 
@@ -75,21 +84,24 @@ abre_arquivo:
     push rbp 
     mov rbp, rsp
 
-;guarda oq tinha nos registradores antes de chamar a funcao
+;guarda o que tinha nos registradores antes de chamar a funcao
     push rdx
     push rsi
     push rdi
+    push rcx
+    push r11
 
+; Prepara os argumentos da syscall open
     mov rax, 2 ; syscall abrir arquivo
-
-; oq vai fazer fica em rax, primeiro argumento em rdi, segundo em rsi e terceiro em rdx
     mov rdi, [rbp + 16] ;1 argumento nome
-    mov rsi, [rbp + 24] ;2 argumento modo (0 leitura, 577 escrita)
+    mov rsi, [rbp + 24] ;2 argumento modo 
     mov rdx, 438 ;3 argumento permissoes 0666 em octal
     
-    syscall ;pede pro linux abrir o arquivo e resultado vai pra RAX: se for negativo deu erro
+    syscall 
 
 ;devolve os registradores como estavam antes menos rax que agora devolve ou um codigo de erro ou um descritor de arquivo
+    pop r11
+    pop rcx
     pop rdi
     pop rsi
     pop rdx
@@ -97,30 +109,63 @@ abre_arquivo:
     pop rbp
     ret
 
+; ----------------------------------------
+; fecha_arquivo(fd)
+; fecha um arquivo utilizando a syscall close
+;
+; Parametro:
+;   fd: descritor do arquivo a ser fechado
+;
+; Retorno em RAX:
+;   0: sucesso
+;   <0: erro no fechamento
+; ----------------------------------------
+
 fecha_arquivo:
 
     push rbp
     mov rbp, rsp
     
     push rdi
+    push r11
+    push rcx
 
+; Prepara a syscall close
     mov rax, 3
     mov rdi, [rbp + 16]
 
     syscall
-
+    
+    pop rcx
+    pop r11
     pop rdi
     pop rbp
     ret
 
-le_byte_arquivo: 
+; ----------------------------------------
+; le_byte_arquivo(fd, ptr)
+; Le um byte do arquivo e armazena no endereco de memoria indicado por ptr
+;
+; Parametros:
+;   fd: descritor de arquivo
+; ptr: endereco onde o byte sera armazenado
+;
+; Retorno em RAX:
+;   1: um byte foi lido
+;   0: fim do arquivo (EOF)
+;   <0: erro de leitura
+; ----------------------------------------
+
+le_byte_arquivo:
 
     push rbp
     mov rbp, rsp
 
-    push rdi
-    push rsi
     push rdx
+    push rsi
+    push rdi
+    push rcx
+    push r11
 
     mov rax, 0
 
@@ -130,22 +175,41 @@ le_byte_arquivo:
 
     syscall
 
-    pop rdx
-    pop rsi
+    pop r11
+    pop rcx
     pop rdi
+    pop rsi
+    pop rdx
     pop rbp
-    ret
+    ret 
+
+; ----------------------------------------
+; grava_string_arquivo(fd, buf)
+; Grava uma string em um arquivo usando a syscall write
+; 
+; Parametros:
+;   fd: descritor de arquivo
+;   buf: endereco da string terminada em NUL
+;
+; Utiliza tamanho_string para calcular a quantidade de bytes que devem ser escritos, sem incluir o terminador NUL
+;
+; Retorno em RAX:
+;   >=0: quantidade de bytes escritos
+;   <0: erro na escrita
+; ----------------------------------------
 
 grava_string_arquivo:
 
     push rbp
     mov rbp, rsp
 
-    push rdi
-    push rsi
     push rdx
+    push rsi
+    push rdi
+    push rcx
+    push r11
 
-    psuh qword [rbp + 24]
+    push qword [rbp + 24]
     call tamanho_string
     add rsp, 8
 
@@ -157,6 +221,8 @@ grava_string_arquivo:
 
     syscall
 
+    pop r11
+    pop rcx
     pop rdx
     pop rsi
     pop rdi
