@@ -1,9 +1,9 @@
 
 ;tarefa3-Grupo20.asm
 ;Integrantes:
-;Mariana (preencha depois com o nusp)
-;Gui (preencher)
-;Eddy Rodrigues de Souza
+;Mariana Keiko Ishiy Côrrea
+;Luíz Guilherme de Oliveira Pelucio
+;Eddy Rodrigues de Sousa
 ;Maria Carolina Sobral Vila Nova de Carvalho Vieira, Nusp:17863881
 ;
 ;Descrição da tarefa: O programa lê um arquivo de texto codificado em UTF-8 e grava
