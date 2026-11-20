@@ -1,0 +1,110 @@
+Arquivo feito para registrar testes das funções do terminal 
+
+Os testes foram feitos com blocos temporários no início do _start,
+apagados depois de cada teste (não foram para os commits).
+
+TESTE 1 - fim_programa (sys_exit)                         
+
+Objetivo: verificar se o programa encerra corretamente.
+
+Comandos:
+    nasm -f elf64 tarefa3-Grupo20.asm -o tarefa3.o
+    ld tarefa3.o -o tarefa3
+    ./tarefa3
+    echo $?
+
+Resultado: o programa terminou sem erro e o echo $? mostrou 0,
+o mesmo valor colocado em RDI.
+
+
+
+TESTE 2 - tamanho_string                                
+
+Objetivo: verificar se a função conta os bytes da string até o NUL.
+O resultado foi devolvido como código de saída do programa.
+
+Bloco de teste:
+    mov rax,msg_entrada
+    push rax
+    call tamanho_string
+    add rsp,8
+    mov rdi,rax
+    mov rax,SYS_EXIT
+    syscall
+
+Comandos:
+    make
+    ./tarefa3
+    echo $?
+
+Resultados:
+    msg_entrada -> 37   (37 caracteres, 37 bytes)
+    msg_saida   -> 36   (35 caracteres, 36 bytes)
+
+Conclusão: a função conta BYTES, não caracteres. O "í" de "saída"
+ocupa 2 bytes em UTF-8, por isso o resultado é 36.
+Observação: o RAX é copiado para o RDI antes de receber SYS_EXIT;
+na ordem contrária o resultado seria perdido.
+
+
+
+TESTE 3 - escreve_string                                 
+
+Objetivo: verificar se a função escreve na tela a string inteira.
+
+Bloco de teste:
+    mov rax,msg_entrada
+    push rax
+    call escreve_string
+    add rsp,8
+
+Resultados:
+    msg_entrada -> "Digite o nome do arquivo de entrada: "
+    msg_saida   -> "Digite o nome do arquivo de saída: "
+    echo $?     -> 0
+
+Conclusão: as duas mensagens apareceram completas, com o acento
+correto e o ": " no final. O prompt do terminal apareceu na mesma
+linha, o que é esperado, porque as mensagens não terminam com LF.
+Este bloco ficou no código: é a primeira etapa do _start.
+
+
+TESTE 4 - le_string                                       
+
+Objetivo: verificar se a função lê o nome digitado e troca o ENTER
+pelo NUL.
+
+Bloco de teste (o buffer lido foi reimpresso com escreve_string):
+    push TAM_NOME
+    mov rax,nome_entrada
+    push rax
+    call le_string
+    add rsp,16
+    mov rax,nome_entrada
+    push rax
+    call escreve_string
+    add rsp,8
+
+Entrada digitada: teste.txt
+
+Saída:
+    Digite o nome do arquivo de entrada: teste.txt
+    teste.txt@carollvieira ➜ /workspaces/ProjetoEp3 (terminal) $
+
+Conclusão: o nome foi reimpresso colado ao prompt, sem quebra de
+linha. Isso confirma que o ENTER (LF) foi substituído pelo NUL e
+não faz parte do nome do arquivo.
+
+
+
+TESTE 5 - Makefile                                        
+
+Comandos e resultados:
+    make clean  -> rm -f tarefa3.o tarefa3
+    make        -> nasm -f elf64 tarefa3-Grupo20.asm -o tarefa3.o
+                   ld tarefa3.o -o tarefa3
+    make        -> make: 'tarefa3' is up to date.
+    ./tarefa3   -> o programa executou normalmente
+
+Conclusão: o Makefile monta, liga e limpa corretamente, e não refaz
+nada quando o código não mudou.
