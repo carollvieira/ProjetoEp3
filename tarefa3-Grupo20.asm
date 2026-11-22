@@ -83,42 +83,9 @@ section .text
 
 ;Os testes isolados (pasta testes/) definem TESTE e têm o próprio _start
 %ifndef TESTE
-_start:
-    ;mostra a mensagem e pede o arquivo de entrada
-    mov rax,msg_entrada
-    push rax
-    call escreve_string
-    add rsp,8
-
-    ;lê o nome do arquivo de entrada
-    push TAM_NOME
-    mov rax,nome_entrada
-    push rax
-    call le_string
-    add rsp,16
-
-    ;mostra a mensagem pedindo o arquivo de saída
-    mov rax,msg_saida
-    push rax
-    call escreve_string
-    add rsp,8
-
-    ;lê o nome do arquivo de saída
-    push TAM_NOME
-    mov rax,nome_saida
-    push rax
-    call le_string
-    add rsp,16
-
-    ; TODO: abrir arquivos usando abre_arquivo
-    ; TODO: loop de leitura byte a byte
-    ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
-    ; TODO: combinar bits para reconstruir o code point
-    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
-    ; TODO: fechar os arquivos e encerrar com sys_exit
 
 _start:
-    ; P1: solicita e le o nome do arquivo de entrada
+    ; solicita e le o nome do arquivo de entrada
     mov rax, msg_entrada
     push rax
     call escreve_string
@@ -130,7 +97,7 @@ _start:
     call le_string
     add rsp, 16
 
-    ; P1: solicita e le o nome do arquivo de saida
+    ; solicita e le o nome do arquivo de saida
     mov rax, msg_saida
     push rax
     call escreve_string
@@ -142,7 +109,7 @@ _start:
     call le_string
     add rsp, 16
 
-    ; P2: abre o arquivo de entrada
+    ; abre o arquivo de entrada
     push qword MODO_LEITURA
     push nome_entrada
     call abre_arquivo
@@ -152,7 +119,7 @@ _start:
     jl erro_abertura
     mov [descr_entrada], rax
 
-    ; P2: abre o arquivo de saida
+    ; abre o arquivo de saida
     push qword MODO_ESCRITA
     push nome_saida
     call abre_arquivo
@@ -174,7 +141,7 @@ _start:
     push qword [descr_entrada]
     call fecha_arquivo
     add rsp, 8
-
+ 
     jmp fim_programa
 
 
@@ -214,7 +181,6 @@ tamanho_string:
         push rbp
         mov rbp, rsp
         push rsi 
-        push rsi
 
         mov rsi,[PARAM1]
         mov rax,0
@@ -228,15 +194,6 @@ tamanho_string:
         pop rsi
         pop rbp
         ret 
-
-;escreve_string(char* buffer)
-;Descrição: Escreve na tela uma string terminada em NUL
-;Parâmetros: [PARAM1]= endereço da string 
-
-    .fim:
-        pop rsi
-        pop rbp
-        ret
 
 ;escreve_string(char* buffer)
 ;Descrição: Escreve na tela uma string terminada em NUL

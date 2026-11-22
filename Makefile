@@ -1,5 +1,5 @@
 
-ASM = tarefa3_Grupo20.asm
+ASM = tarefa3-Grupo20.asm
 OBJ = tarefa3.o
 EXEC = tarefa3
 
