@@ -1,0 +1,378 @@
+% =============================================================================
+% Relatório - Tarefa 3 - MAC0216 - Grupo 20
+% Compilar com: pdflatex relatorio.tex   (ou abrir no Overleaf)
+% Tudo o que aparece em VERMELHO no PDF ainda precisa ser preenchido.
+% Para achar no código-fonte, procure por \pendente
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{array}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Marca o que ainda falta preencher (aparece em vermelho no PDF)
+\newcommand{\pendente}[1]{\textcolor{red}{[#1]}}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+% -----------------------------------------------------------------------------
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{MAC0216 -- Técnicas de Programação I}}\\[0.4em]
+    {\large Tarefa 3 -- Decodificador UTF-8 em NASM x86-64}\\[0.4em]
+    Grupo 20 \quad\textbullet\quad Prof. Dr. Helder Oliveira\\[0.4em]
+    30 de Novembro de 2026
+\end{center}
+
+\vspace{0.5em}
+
+\begin{center}
+\begin{tabular}{ll}
+    \toprule
+    \textbf{Integrante} & \textbf{NUSP} \\
+    \midrule
+    Maria Carolina Sobral Vila Nova de Carvalho Vieira  \\
+    Mariana Keiko Ishiy Côrrea \\
+    Luíz Guilherme de Oliveira Pelucio\\
+    Eddy Rodrigues de Sousa \\
+    \bottomrule
+\end{tabular}
+\end{center}
+
+% -----------------------------------------------------------------------------
+\section{Introdução}
+
+O programa, escrito em Assembly NASM para Linux x86-64, lê um arquivo de texto
+codificado em UTF-8 e grava em outro arquivo o \emph{code point} Unicode de cada
+caractere, em hexadecimal maiúsculo com o prefixo \texttt{0x}, um por linha. Para
+que isso ocorra, ele identifica quantos bytes (1 a 4) formam cada caractere, combina os bits
+de dados desses bytes para reconstruir o \emph{code point} e o converte para texto
+hexadecimal.
+
+O arquivo-fonte, \texttt{tarefa3-Grupo20.asm}, contém funções para ler e escrever strings na entrada e saída padrão, 
+abrir e fechar arquivos, ler bytes de um arquivo, decodificar UTF-8 e gerar a representação hexadecimal. 
+O programa principal lê os nomes dos arquivos de entrada e saída, abre o arquivo de entrada, processa cada caractere até o final do arquivo,
+grava a representação hexadecimal no arquivo de saída e fecha ambos os arquivos.
+
+% -----------------------------------------------------------------------------
+\section{Como montar e executar}
+
+O programa deve ser montado e executado em Linux x86-64. 
+Na pasta do projeto:
+
+\begin{itemize}[nosep]
+    \item \texttt{make} -- monta (\texttt{nasm -f elf64}) e liga (\texttt{ld}), gerando o executável \texttt{tarefa3};
+    \item \texttt{./tarefa3} -- executa o programa, que pede o nome do arquivo de entrada e o do arquivo de saída;
+    \item \texttt{make clean} -- apaga o arquivo objeto e o executável.
+\end{itemize}
+
+Para comparar a saída gerada com a saída de referência:
+\begin{center}
+    \texttt{diff saidas\_esperadas/teste1\_ascii\_saida.txt minha\_saida.txt}
+\end{center}
+Se o comando não imprimir nada, os arquivos são iguais.
+
+
+\section{Organização do código}
+
+\subsection{Seções do arquivo}
+
+O código está em um único arquivo, dividido em seções, cada uma com um responsável:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{lYl}
+    \toprule
+    \textbf{Seção} & \textbf{Conteúdo} & \textbf{Responsável} \\
+    \midrule
+    Cabeçalho e constantes & identificação, convenção de chamada, \texttt{\%define} & Maria Carolina \\
+    Programa principal & \texttt{\_start}: leitura dos nomes, abertura, laço, fechamento & \pendente{nome} \\
+    3 -- Terminal & \texttt{tamanho\_string}, \texttt{escreve\_string}, \texttt{le\_string} & Maria Carolina \\
+    4 -- Arquivos & \texttt{abre\_arquivo}, \texttt{fecha\_arquivo}, \texttt{le\_byte\_arquivo}, \texttt{grava\_string\_arquivo} & \pendente{nome} \\
+    5 -- UTF-8 & \texttt{decodifica\_utf8} (auxiliar) & \pendente{nome} \\
+    6 -- Hexadecimal & \texttt{gera\_string\_hexadecimal} & Eddy Rodrigues \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Convenção de chamada}
+
+Todas as funções seguem a mesma convenção, documentada no cabeçalho do código:
+
+\begin{itemize}[nosep]
+    \item os parâmetros são passados pela pilha, com 8 bytes cada;
+    \item quem chama empilha do último para o primeiro parâmetro; assim, dentro da
+          função, o 1º parâmetro fica em \texttt{[rbp+16]} e o 2º em \texttt{[rbp+24]};
+    \item quem chama remove os parâmetros da pilha logo após o \texttt{call};
+    \item o valor de retorno fica em \texttt{RAX};
+    \item a função salva e restaura todos os registradores que usa, exceto \texttt{RAX}
+          (inclusive \texttt{RCX} e \texttt{R11}, que são alterados pela instrução \texttt{syscall}).
+\end{itemize}
+
+Como os slides da disciplina não definem a ordem de empilhamento, o grupo adotou a
+mesma ordem da linguagem C. \pendente{Registrar aqui se o professor confirmou ou corrigiu essa ordem.}
+
+Para facilitar a leitura, foram criadas constantes com \texttt{\%define} para os
+números das \emph{syscalls}, os descritores padrão, o caractere LF, os modos de
+abertura (\texttt{0} e \texttt{577}), as permissões (\texttt{438}), o tamanho dos
+buffers de nome e os deslocamentos dos parâmetros (\texttt{PARAM1} e \texttt{PARAM2}).
+
+% -----------------------------------------------------------------------------
+\section{Contribuição de cada integrante}
+
+\subsection{Maria Carolina -- Infraestrutura e Terminal}
+
+\textbf{Repositório e organização.} A integrante criou e configurou o repositório no GitHub, com
+a estrutura de pastas, o \texttt{.gitignore} e o fluxo de branches (uma branch
+\texttt{develop} para integração e uma branch por tarefa). Além disso, ela 
+criou o Makefile, fez o esqueleto do arquivo principal, implementou as funções do Terminal,
+e criou as constantes, syscalls e convenção de chamada.
+
+\textbf{Funções implementadas.}
+\begin{itemize}[nosep]
+    \item \texttt{tamanho\_string} (auxiliar): percorre a string byte a byte até
+          encontrar o NUL e devolve em \texttt{RAX} a quantidade de bytes. É usada
+          por \texttt{escreve\_string} e por \texttt{grava\_string\_arquivo}.
+    \item \texttt{escreve\_string}: chama \texttt{tamanho\_string} para obter o tamanho
+          da string e a escreve na saída padrão com \texttt{sys\_write}.
+    \item \texttt{le\_string}: lê da entrada padrão um byte por vez com
+          \texttt{sys\_read}, até o ENTER ou até o limite do buffer (reservando um
+          espaço para o NUL). O ENTER é substituído pelo NUL, para não fazer parte do
+          nome do arquivo. Devolve em \texttt{RAX} a quantidade de caracteres lidos.
+\end{itemize}
+
+\textbf{Programa principal.} Implementou o início do \texttt{\_start}, que exibe as
+mensagens e lê os nomes dos arquivos de entrada e de saída, e o encerramento do
+programa com \texttt{sys\_exit}.
+
+\textbf{Makefile.} Criou o Makefile com os alvos de montagem, ligação e limpeza.
+
+\subsection{Mariana -- \pendente{papel}}
+\pendente{O que fez: funções implementadas, partes do \_start, testes, revisões.}
+
+\subsection{Gui -- \pendente{papel}}
+\pendente{O que fez.}
+
+\subsection{Eddy -- Conversão hexadecimal e testes}
+
+\textbf{Função implementada.} \texttt{gera\_string\_hexadecimal(valor, buffer)}:
+converte o \emph{code point} recebido em hexadecimal maiúsculo, com o prefixo
+\texttt{0x} e sem zeros à esquerda, e grava o resultado no buffer, seguido de LF
+e NUL. O parâmetro \texttt{valor} fica em \texttt{[rbp+16]} e o endereço do
+\texttt{buffer} em \texttt{[rbp+24]}, conforme a convenção do grupo.
+
+\textbf{Tabela.} Na seção \texttt{.data} definimos a tabela
+\texttt{tabela db '0123456789ABCDEF'}, que contém os dígitos hexadecimais.
+Como o valor de cada nibble (de 0 a 15) coincide com a posição do seu dígito
+na tabela, usamos o nibble como índice para encontrar o caractere
+correspondente, sem precisar comparar o nibble com cada dígito.
+
+\textbf{Prólogo e registradores.} Inicialmente, empilhamos o \texttt{rbp} e
+atribuímos a ele o valor de \texttt{rsp}, salvando o \texttt{rbp} original e
+fixando uma referência para acessar os parâmetros. Em seguida, salvamos com
+\texttt{push} todos os registradores que a função usa, para devolver ao programa
+principal os valores originais ao final. Os papéis dos registradores são:
+
+\begin{itemize}[nosep]
+    \item \texttt{rbx}: endereço da tabela;
+    \item \texttt{rcx}: cópia do deslocamento, pois o \texttt{shr} com contador variável exige o valor em \texttt{cl};
+    \item \texttt{r8}: valor original (primeiro parâmetro);
+    \item \texttt{r10}: caractere hexadecimal extraído da tabela;
+    \item \texttt{r12}: indica se já encontramos o primeiro dígito significativo (0 = não, 1 = sim);
+    \item \texttt{r13}: nibble extraído;
+    \item \texttt{r14}: deslocamento atual, que controla o laço;
+    \item \texttt{r15}: posição atual no buffer.
+\end{itemize}
+
+\textbf{Funcionamento.} Para converter o valor, escrevemos \texttt{'0'} e
+\texttt{'x'} no início do buffer e atribuímos 0 a \texttt{r12} e 20 a
+\texttt{r14}. O valor 20 vem do maior \emph{code point}, 0x10FFFF, que tem 6
+dígitos hexadecimais: o nibble mais significativo fica 20 bits à direita da
+posição zero. Depois, um laço percorre os nibbles do mais significativo ao
+menos significativo, e termina quando \texttt{r14} chega a zero. Em cada
+iteração, extraímos um nibble assim:
+
+\begin{enumerate}[nosep]
+    \item copiamos o valor original para \texttt{r13}, preservando o conteúdo de \texttt{r8};
+    \item copiamos o deslocamento \texttt{r14} para \texttt{rcx};
+    \item deslocamos \texttt{r13} para a direita com \texttt{shr r13, cl};
+    \item mantemos apenas os quatro bits menos significativos com \texttt{and r13, 0xF}, o que isola o nibble desejado.
+\end{enumerate}
+
+Por exemplo, o valor 0x7F tem seis nibbles: 0, 0, 0, 0, 7 e F. Nas quatro
+primeiras iterações (deslocamentos 20, 16, 12 e 8), o nibble extraído é 0 e ele
+é descartado. Com deslocamento 4, extraímos o 7 e, com deslocamento 0, extraímos
+o F, e os dois são escritos, o que resulta em \texttt{0x7F}.
+
+\textbf{Decisão de escrever o nibble.} Depois de extrair o nibble, ele é
+escrito no buffer se pelo menos uma destas condições for verdadeira:
+
+\begin{enumerate}[nosep]
+    \item o nibble é diferente de zero;
+    \item \texttt{r12} indica que já escrevemos algum dígito significativo, o que garante que os zeros no meio do número sejam escritos (por exemplo, o 0 de 0x10);
+    \item estamos no último nibble (\texttt{r14} igual a zero), o que garante que o valor 0 seja escrito como \texttt{0x0}, e não como \texttt{0x}.
+\end{enumerate}
+
+Se nenhuma condição for verdadeira, ignoramos o nibble (é um zero à esquerda) e
+avançamos para o próximo. Quando decidimos escrever, usamos o valor do nibble
+como índice da tabela: \texttt{mov r10b, [rbx + r13]}. Assim, para
+\texttt{r13} igual a 7, acessamos a posição 7 da tabela e obtemos o caractere
+\texttt{'7'}. Depois, armazenamos esse caractere na posição atual do buffer,
+avançamos \texttt{r15} e atribuímos 1 a \texttt{r12}.
+
+No fim de cada iteração, verificamos se \texttt{r14} é zero. Se for, saímos do
+laço. Caso contrário, subtraímos 4 de \texttt{r14}, já que cada nibble tem 4
+bits, e repetimos o processo.
+
+\textbf{Epílogo.} Ao sair do laço, adicionamos o LF e o NUL ao buffer. Depois,
+usamos \texttt{pop} para recuperar os registradores na ordem inversa da
+usada nos \texttt{push}, recuperamos o \texttt{rbp} e retornamos com \texttt{ret}.
+
+\textbf{Testes.} A função foi testada isoladamente com os casos-limite de
+cada faixa de \emph{code point}; o procedimento e os resultados estão na
+seção \ref{sec:testes}.
+
+
+
+\section{Testes realizados}\label{sec:testes}
+
+\subsection{Testes das funções isoladas}
+
+Cada função foi testada antes da integração, chamando-a a partir do \texttt{\_start}.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{lYY}
+    \toprule
+    \textbf{Função} & \textbf{Teste} & \textbf{Resultado} \\
+    \midrule
+    \texttt{tamanho\_string} & resultado devolvido como código de saída do programa (\texttt{echo \$?}), com as duas mensagens do programa & 37 para a mensagem de entrada e 36 para a de saída, que tem 35 caracteres: o ``í'' ocupa 2 bytes em UTF-8 e a função conta bytes \\
+    \texttt{escreve\_string} & exibir as duas mensagens & ambas exibidas por completo, com o acento de ``saída'' correto \\
+    \texttt{le\_string} & digitar \texttt{teste.txt} e reimprimir o buffer lido & nome reimpresso sem quebra de linha, o que confirma que o ENTER foi trocado pelo NUL \\
+    \texttt{gera\_string\_hexadecimal} & chamada a partir de um \texttt{\_start} de teste, com os valores da tabela abaixo, imprimindo o buffer com \texttt{sys\_write} & saída igual à esperada em todos os casos \\
+    
+    \pendente{outras funções} & \pendente{teste} & \pendente{resultado} \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Teste de \texttt{gera\_string\_hexadecimal}.} Para testar a função
+isoladamente, envolvemos o \texttt{\_start} do arquivo principal em
+\texttt{\%ifndef TESTE} e criamos o arquivo \texttt{testes/teste\_hex.asm}, que
+define \texttt{TESTE}, inclui o arquivo principal e tem o próprio \texttt{\_start}.
+Em cada teste, atribuímos a \texttt{rax} o valor que queremos converter e a
+\texttt{rdi} o endereço de \texttt{buffer\_hex}. Depois, empilhamos \texttt{rdi} e em
+seguida \texttt{rax} (o último parâmetro primeiro, conforme a convenção), chamamos
+\texttt{gera\_string\_hexadecimal} e somamos 16 a \texttt{rsp}. Isso limpa os dois
+parâmetros da pilha: como \texttt{rsp} aponta para o topo da pilha, ao deslocá-lo em
+16 bytes descartamos o espaço ocupado por eles. Ao final, usamos \texttt{sys\_write}
+para escrever na saída padrão o conteúdo do buffer. Os casos testados foram:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{lYl}
+    \toprule
+    \textbf{Caso} & \textbf{Por quê} & \textbf{Saída obtida} \\
+    \midrule
+    0 & menor valor; o último nibble é sempre escrito & \texttt{0x0} \\
+    U+7F e U+80 & limite entre 1 e 2 bytes & \texttt{0x7F} e \texttt{0x80} \\
+    U+E7 & caractere ``ç'', do exemplo do enunciado & \texttt{0xE7} \\
+    U+7FF e U+800 & limite entre 2 e 3 bytes & \texttt{0x7FF} e \texttt{0x800} \\
+    U+FFFF e U+10000 & limite entre 3 e 4 bytes & \texttt{0xFFFF} e \texttt{0x10000} \\
+    U+10FFFF & maior \emph{code point} (6 dígitos hex) & \texttt{0x10FFFF} \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Testes com os arquivos fornecidos}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{lYl}
+    \toprule
+    \textbf{Arquivo} & \textbf{O que testa} & \textbf{Resultado do \texttt{diff}} \\
+    \midrule
+    \texttt{teste1\_ascii.txt} & letras, espaços, pontuação e quebra de linha & \pendente{} \\
+    \texttt{teste2\_multibyte.txt} & caracteres de 2, 3 e 4 bytes & \pendente{} \\
+    \texttt{teste3\_misto.txt} & acentos, pontuação, símbolos e várias linhas & \pendente{} \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Testes adicionais (casos-limite)}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{lYl}
+    \toprule
+    \textbf{Caso} & \textbf{Por quê} & \textbf{Resultado} \\
+    \midrule
+    U+7F e U+80 & limite entre 1 e 2 bytes & \pendente{} \\
+    U+7FF e U+800 & limite entre 2 e 3 bytes & \pendente{} \\
+    U+FFFF e U+10000 & limite entre 3 e 4 bytes & \pendente{} \\
+    U+10FFFF & maior \emph{code point} (6 dígitos) & \pendente{} \\
+    arquivo vazio & o laço não deve executar & \pendente{} \\
+    arquivo sem LF no final & o último caractere deve ser processado & \pendente{} \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+% -----------------------------------------------------------------------------
+\section{Dificuldades encontradas}
+
+\subsection{Ambiente e Git}
+\begin{itemize}[nosep]
+    \item \textbf{Ambiente de execução.} O trabalho exige Linux x86-64, e alguns
+          integrantes usam macOS, que tem outros números de \emph{syscall} e outro
+          formato de executável (e, nos Macs com chip Apple, outra arquitetura de
+          processador). A solução foi usar o GitHub Codespaces, que oferece um Linux
+          x86-64 no navegador, já ligado ao repositório.
+    \item \textbf{Renomeação do arquivo.} Ao renomear o arquivo para o nome exigido
+          no enunciado, o editor ainda estava com o arquivo antigo aberto e o recriou
+          ao salvar. As correções foram para o arquivo errado. O problema foi
+          identificado com \texttt{diff} e resolvido movendo a versão corrigida para o
+          nome certo.
+    \item \textbf{Branches.} A branch \texttt{develop} foi criada a partir de uma cópia
+          local desatualizada da \texttt{main}, e um \emph{revert} foi aberto por engano.
+          O \emph{revert} foi fechado sem ser aplicado, e a \texttt{develop} foi
+          atualizada com \texttt{git merge --ff-only}.
+\end{itemize}
+
+\subsection{Assembly}
+\begin{itemize}[nosep]
+    \item \textbf{\texttt{mov} versus \texttt{lea}.} Na \texttt{le\_string}, o
+          endereço de destino do byte lido foi carregado inicialmente com
+          \texttt{mov}, que lê o \emph{conteúdo} da memória. O correto é \texttt{lea},
+          que calcula o \emph{endereço} sem acessar a memória.
+    \item \textbf{Tamanho dos operandos.} Instruções com memória e valor imediato
+          (\texttt{cmp}, \texttt{push}) precisam de \texttt{byte} ou \texttt{qword} para
+          indicar o tamanho; sem isso, o NASM não sabe quantos bytes usar.
+    \item \textbf{Aritmética.} \texttt{mov} só copia valores; somas como a limpeza da
+          pilha exigem \texttt{add} (ou \texttt{inc}), no formato de dois operandos do x86.
+    \item \textbf{Constantes.} Erros de digitação em \texttt{\%define} (letra minúscula,
+          caractere invisível) só aparecem quando a constante é usada, possivelmente
+          no código de outro integrante. As constantes foram revisadas antes de
+          serem usadas.
+\end{itemize}
+
+\pendente{Dificuldades dos outros integrantes (decodificação UTF-8, conversão hexadecimal, arquivos, integração).}
+
+% -----------------------------------------------------------------------------
+\section{Uso do Git}
+
+O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por
+tarefa (\texttt{infra}, \texttt{terminal}, \pendente{demais branches}). As alterações
+entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu
+apenas a versão final. O histórico de commits registra a contribuição de cada integrante.
+
+% -----------------------------------------------------------------------------
+\section{Conclusão}
+
+\pendente{Conclusão do grupo.} (Quando você terminarem tudo, coloco isso)
+
+\end{document}
