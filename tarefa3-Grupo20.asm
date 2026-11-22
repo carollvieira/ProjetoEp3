@@ -1,6 +1,6 @@
-
 ;tarefa3-Grupo20.asm
 ;Integrantes:
+;Mariana Keiko Ishiy Côrrea
 ;Mariana Keiko Ishiy Correa, Nusp: 17913330
 ;Luíz Guilherme de Oliveira Pelucio
 ;Eddy Rodrigues de Sousa
@@ -67,6 +67,8 @@ global _start
 section .data
     msg_entrada db "Digite o nome do arquivo de entrada: ", 0
     msg_saida   db "Digite o nome do arquivo de saída: ", 0
+    tabela      db '0123456789ABCDEF'
+
     msg_erro_abertura db "Erro ao abrir o arquivo", LF, 0
 section .bss
     nome_entrada resb TAM_NOME
@@ -79,6 +81,41 @@ section .bss
 
 section .text
 
+;Os testes isolados (pasta testes/) definem TESTE e têm o próprio _start
+%ifndef TESTE
+_start:
+    ;mostra a mensagem e pede o arquivo de entrada
+    mov rax,msg_entrada
+    push rax
+    call escreve_string
+    add rsp,8
+
+    ;lê o nome do arquivo de entrada
+    push TAM_NOME
+    mov rax,nome_entrada
+    push rax
+    call le_string
+    add rsp,16
+
+    ;mostra a mensagem pedindo o arquivo de saída
+    mov rax,msg_saida
+    push rax
+    call escreve_string
+    add rsp,8
+
+    ;lê o nome do arquivo de saída
+    push TAM_NOME
+    mov rax,nome_saida
+    push rax
+    call le_string
+    add rsp,16
+
+    ; TODO: abrir arquivos usando abre_arquivo
+    ; TODO: loop de leitura byte a byte
+    ; TODO: determinar se a sequência UTF-8 possui 1, 2, 3 ou 4 bytes
+    ; TODO: combinar bits para reconstruir o code point
+    ; TODO: chamar gera_string_hexadecimal e grava_string_arquivo
+    ; TODO: fechar os arquivos e encerrar com sys_exit
 
 _start:
     ; P1: solicita e le o nome do arquivo de entrada
@@ -161,6 +198,7 @@ fim_programa:
     mov RAX,SYS_EXIT
     mov RDI,0
     syscall
+%endif
 
 ;Seção 3- Terminal
 ;Responsável: Maria Carolina
@@ -175,6 +213,7 @@ fim_programa:
 tamanho_string:
         push rbp
         mov rbp, rsp
+        push rsi 
         push rsi
 
         mov rsi,[PARAM1]
@@ -184,6 +223,15 @@ tamanho_string:
         je .fim
         add rax, 1
         jmp .laco
+    
+    .fim:
+        pop rsi
+        pop rbp
+        ret 
+
+;escreve_string(char* buffer)
+;Descrição: Escreve na tela uma string terminada em NUL
+;Parâmetros: [PARAM1]= endereço da string 
 
     .fim:
         pop rsi
@@ -229,12 +277,14 @@ escreve_string:
 ;Retorna em RAX: número de caracteres lidos
 ;Altera: RAX
 
+le_string: 
 le_string:
     push rbp
     mov rbp, rsp
     push rdi
     push rsi
     push rdx
+    push rcx 
     push rcx
     push r11
     push rbx
@@ -246,6 +296,7 @@ le_string:
     .laco:
         mov rax,[PARAM2]
         dec rax
+        cmp r12, rax 
         cmp r12, rax
         jge .fim
 
@@ -266,6 +317,8 @@ le_string:
     .fim:
         mov byte [rbx+r12],0
         mov rax,r12
+    
+    pop r12 
 
     pop r12
     pop rbx
@@ -282,6 +335,9 @@ le_string:
 ;Funções: abre_arquivo,fecha_arquivo,le_byte_arquivo,grava_string_arquivo
 
 ;abre_arquivo(char* nome_arquivo, int modo_abertura)
+;Descrição: Abre um arquivo com sys_open e usa PERMISSOES como permissão
+;Parâmetros: [PARAM1] = endereço do nome do arquivo
+;            [PARAM2] = modo de abertura (MODO_LEITURA ou MODO_ESCRITA)
 ;Descrição: Abre um arquivo com sys_open e usa PERMISSÕES como permissão
 ;Parâmetros: nome = enedereço do nome do arquivo
 ;            modo = modo de abertura (MODO_LEITURA ou MODO_ESCRITA)
@@ -347,6 +403,10 @@ fecha_arquivo:
     pop rbp
     ret
 
+;le_byte_arquivo(int descritor_arquivo, char* byte_arq)
+;Descrição: lê um byte do arquivo com sys_read e guarda o endereço 
+;Parâmetros: [PARAM1]= descritor do arquivo
+;            [PARAM2]= endereço onde o byte lido será guardado
 
 ;le_byte_arquivo(int descritor_arquivo, char* byte_arg)
 ;Descrição: lê um byte do arquivo com sys_read e guarda o byte lido
@@ -437,18 +497,97 @@ decodifica_utf8:
     ret
 
 ;Seção 6- Hexadecimal
-;Responsável: (vou colocar depois)
+;Responsável: Eddy
 ;Funções: gera_string_hexadecimal
 
 ;gera_string_hexadecimal(int valor, char* buffer)
 ;Descrição: converte o valor para hexadecimal maiúsculo, com prefixo 0x, sem 0 à esquerda
 ; e acrescenta LF, termina com NUL
+;Parâmetros: [PARAM1]= valor a converter 
+;            [PARAM2]=endereço do buffer
+;Altera: nada
 ;Parâmetros: [PARAM1]= valor a converter
 ;            [PARAM2]=endereço do buffer
 ;Altera:RAX
 ;Retorno: Nada
 gera_string_hexadecimal:
-    ;PARA FAZER: implementar
+
+    push rbp 
+    mov rbp, rsp 
+
+    ;salvando os registradores que serão utilizados: 
+    push rbx
+    push rcx
+    push r8
+    push r10 
+    push r12 
+    push r13 
+    push r14 
+    push r15
+
+    mov r15, [PARAM2]   ;;recebe o endereço do buffer 
+
+    mov byte [r15], '0' ;;prefixo 
+    inc r15             ;;avança o ponteiro
+
+    mov byte [r15], 'x' ;;prefixo
+    inc r15
+
+    ;;R8 = valor original
+    mov r8, [PARAM1]
+    ;;R12 = achou_digito
+    mov r12, 0
+    ;;R13 = nibble extraído
+    ;;R14 = deslocamento (20 = nibble mais significativo de 0x10FFFF)
+    mov r14, 20
+    ;;R15 = posição atual no buffer
+    ;;RBX = endereço da tabela
+    lea rbx, [rel tabela]
+    ;;R10B = caractere hexadecimal extraído da tabela
+
+.prox_nibble:
+    mov r13, r8         ;;copiamos o número original
+    mov rcx, r14        ;;copiamos o deslocamento em RCX
+    shr r13, cl         ;;shr desloca o valor para a direita
+    and r13, 0xF        ;;mantém somente os quatro bits menos significativos
+
+    cmp r13, 0          ;;d != 0
+    jne .escreve_digito 
+
+    cmp r12, 0          ;;achou_digito == true
+    jne .escreve_digito 
+
+    cmp r14, 0          ;;último nibble
+    je .escreve_digito
+
+    jmp .atualiza_nibble 
+
+.escreve_digito:
+    mov r12, 1            ;;achou_digito := true
+    mov r10b, [rbx + r13] ;;lê o caractere da tabela na posição R13
+    mov [r15], r10b       ;;armazena o caractere no buffer
+    inc r15
+
+.atualiza_nibble:
+    cmp r14, 0            ;;se o deslocamento chegou em 0 
+    je .sai                
+
+    sub r14, 4            ;;próximo nibble
+    jmp .prox_nibble
+
+.sai:
+    mov byte [r15], 0x0A  ;;adiciona a quebra de linha e o terminador no buffer
+    inc r15 
+    mov byte [r15], 0 
+
+    pop r15 
+    pop r14
+    pop r13
+    pop r12
+    pop r10
+    pop r8
+    pop rcx 
+    pop rbx 
+
+    pop rbp 
     ret
-
-
