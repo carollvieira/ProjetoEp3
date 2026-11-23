@@ -450,7 +450,21 @@ grava_string_arquivo:
 ;Retorno: Por meio de RAX:code point
 
 decodifica_utf8:
-    ;PARA FAZER: implementar
+    push rbp
+    mov rbp, rsp
+
+    ;pega o primeiro byte do caractere
+    movzx eax, byte [PARAM2]
+
+    ;verifica se é um caractere ASCII
+    test al, 0x80
+    jz .fim
+
+    ;os outros casos ficam para depois
+    mov rax, -1
+
+.fim:
+    pop rbp
     ret
 
 ;Seção 6- Hexadecimal
