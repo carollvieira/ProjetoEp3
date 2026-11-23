@@ -16,7 +16,15 @@ _start:
     ;confere se retornou 0x41
     cmp rax, 0x41
     jne .erro
+    ; teste da letra c com cedilha (C3 A7)
+    push qword 0xC3
+    push qword 0
+    call decodifica_utf8
+    add rsp, 16
 
+    ; confere se o resultado foi E7
+    cmp rax, 0xE7
+    jne .erro
     ;teste passou
     mov rdi, 0
     jmp .fim

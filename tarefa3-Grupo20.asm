@@ -449,21 +449,59 @@ grava_string_arquivo:
 ;Altera:RAX
 ;Retorno: Por meio de RAX:code point
 
+
 decodifica_utf8:
     push rbp
     mov rbp, rsp
+    push rbx
+    sub rsp, 8
 
-    ;pega o primeiro byte do caractere
+    ;primeiro byte
     movzx eax, byte [PARAM2]
 
-    ;verifica se é um caractere ASCII
+    ;se for ASCII, ja temos o resultado
     test al, 0x80
     jz .fim
 
-    ;os outros casos ficam para depois
+    ;verifica se comeca com 110
+    mov ebx, eax
+    and ebx, 0xE0
+    cmp ebx, 0xC0
+    jne .erro
+
+    ;guarda os bits do primeiro byte
+    movzx ebx, byte [PARAM2]
+    and ebx, 0x1F
+
+    ;o segundo byte do arquivo
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 1
+    jne .erro
+
+    ;erifica se o segundo byte comeca com 10
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ;junta os bits dos dois bytes
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or eax, ebx
+    jmp .fim
+
+.erro:
     mov rax, -1
 
 .fim:
+    add rsp, 8
+    pop rbx
     pop rbp
     ret
 
