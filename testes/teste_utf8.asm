@@ -35,6 +35,16 @@ _start:
     ; confere se retornou 0x3042
     cmp rax, 0x3042
     jne .erro
+   ; teste do emoji (F0 9F 98 8E)
+    push qword 0xF0
+    push qword 0
+    call decodifica_utf8
+    add rsp, 16
+
+    ; confere se retornou 0x1F60E
+    cmp rax, 0x1F60E
+    jne .erro
+
 
     ;teste passou
     mov rdi, 0

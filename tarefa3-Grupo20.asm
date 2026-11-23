@@ -475,6 +475,11 @@ decodifica_utf8:
     cmp ebx, 0xE0
     je .tres_bytes
 
+    ; verifica se o caractere tem 4 bytes
+    mov ebx, eax
+    and ebx, 0xF8
+    cmp ebx, 0xF0
+    je .quatro_bytes
 
     jmp .erro
 
@@ -557,6 +562,43 @@ decodifica_utf8:
     movzx eax, byte [rbp-16]
     and eax, 0x3F
     or ebx, eax
+
+    mov eax, ebx
+    jmp .fim
+
+.quatro_bytes:
+    ; guarda os bits do primeiro byte
+    movzx ebx, byte [PARAM2]
+    and ebx, 0x07
+
+    ; faltam ler tres bytes
+    mov byte [rbp-15], 3
+
+.proximo_byte_4:
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 1
+    jne .erro
+
+    ; verifica se o byte comeca com 10
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ; junta os seis bits ao resultado
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or ebx, eax
+
+    ; repete ate ler os tres bytes
+    dec byte [rbp-15]
+    jnz .proximo_byte_4
 
     mov eax, ebx
     jmp .fim
