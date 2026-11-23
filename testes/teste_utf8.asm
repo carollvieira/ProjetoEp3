@@ -25,6 +25,17 @@ _start:
     ; confere se o resultado foi E7
     cmp rax, 0xE7
     jne .erro
+
+    ; teste do caractere japones A (E3 81 82)
+    push qword 0xE3
+    push qword 0
+    call decodifica_utf8
+    add rsp, 16
+
+    ; confere se retornou 0x3042
+    cmp rax, 0x3042
+    jne .erro
+
     ;teste passou
     mov rdi, 0
     jmp .fim

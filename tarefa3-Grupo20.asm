@@ -463,11 +463,22 @@ decodifica_utf8:
     test al, 0x80
     jz .fim
 
-    ;verifica se comeca com 110
+    ; verifica se o caractere tem 2 bytes
     mov ebx, eax
     and ebx, 0xE0
     cmp ebx, 0xC0
-    jne .erro
+    je .dois_bytes
+
+    ; verifica se o caractere tem 3 bytes
+    mov ebx, eax
+    and ebx, 0xF0
+    cmp ebx, 0xE0
+    je .tres_bytes
+
+
+    jmp .erro
+
+.dois_bytes:
 
     ;guarda os bits do primeiro byte
     movzx ebx, byte [PARAM2]
@@ -494,6 +505,60 @@ decodifica_utf8:
     movzx eax, byte [rbp-16]
     and eax, 0x3F
     or eax, ebx
+    jmp .fim
+
+
+.tres_bytes:
+    ; guarda os bits do primeiro byte
+    movzx ebx, byte [PARAM2]
+    and ebx, 0x0F
+
+    ; le o segundo byte
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    ;confere se conseguiu ler
+    cmp rax, 1
+    jne .erro
+
+    ;verifica se comeca com 10
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ;junta os bits do segundo byte
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or ebx, eax
+
+    ;le o terceiro byte
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 1
+    jne .erro
+
+    ;verifica o terceiro byte
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ;junta os ultimos bits
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or ebx, eax
+
+    mov eax, ebx
     jmp .fim
 
 .erro:
