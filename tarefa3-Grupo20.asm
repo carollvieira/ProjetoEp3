@@ -138,8 +138,9 @@ _start:
     add rsp, 16
 
     ; verifica se chegou ao fim do arquivo
-    cmp rax, 0
-    jle .fim_leitura
+     cmp rax, 0
+    je .fim_leitura
+    jl .erro_utf8
 
     ; pega o primeiro byte que foi lido
     movzx eax, byte [rel byte_arq]
@@ -149,6 +150,9 @@ _start:
     push qword [rel descr_entrada]
     call decodifica_utf8
     add rsp, 16
+    ; verifica se houve erro na decodificacao
+    cmp rax, 0
+    jl .erro_utf8
 
     ; transforma o codigo Unicode em hexadecimal
     lea rdx, [rel buffer_hex]
@@ -181,6 +185,20 @@ _start:
  
     jmp fim_programa
 
+.erro_utf8:
+    ;fecha os arquivos antes de sair
+    push qword [rel descr_saida]
+    call fecha_arquivo
+    add rsp, 8
+
+    push qword [rel descr_entrada]
+    call fecha_arquivo
+    add rsp, 8
+
+    ; encerra indicando erro
+    mov rax, SYS_EXIT
+    mov rdi, 1
+    syscall
 
 erro_abertura_saida:
     ; Fecha a entrada antes de tratar o erro da saida
