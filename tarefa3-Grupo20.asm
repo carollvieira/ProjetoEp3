@@ -129,9 +129,46 @@ _start:
     jl erro_abertura_saida
     mov [descr_saida], rax
 
-    ; TODO P3: implementar o loop UTF-8
-    ; TODO P3: chamar gera_string_hexadecimal
-    ; TODO P3: chamar grava_string_arquivo
+    ; le os bytes do arquivo de entrada
+.proximo_byte:
+    lea rax, [rel byte_arq]
+    push rax
+    push qword [rel descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+
+    ; verifica se chegou ao fim do arquivo
+    cmp rax, 0
+    jle .fim_leitura
+
+    ; pega o primeiro byte que foi lido
+    movzx eax, byte [rel byte_arq]
+
+    ; chama a funcao de decodificacao
+    push rax
+    push qword [rel descr_entrada]
+    call decodifica_utf8
+    add rsp, 16
+
+    ; transforma o codigo Unicode em hexadecimal
+    lea rdx, [rel buffer_hex]
+    push rdx
+    push rax
+    call gera_string_hexadecimal
+    add rsp, 16
+
+    ; grava o resultado no arquivo de saida
+    lea rax, [rel buffer_hex]
+    push rax
+    push qword [rel descr_saida]
+    call grava_string_arquivo
+    add rsp, 16
+
+    ; volta para ler o proximo caractere
+    jmp .proximo_byte
+
+.fim_leitura:
+
 
     ; Fecha os arquivos no caminho de sucesso
     push qword [descr_saida]
