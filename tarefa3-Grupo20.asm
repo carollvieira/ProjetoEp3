@@ -168,8 +168,26 @@ _start:
     call grava_string_arquivo
     add rsp, 16
 
+
+    ; verifica se aconteceu um erro na escrita
     cmp rax, 0
     jl .erro_utf8
+
+    ; guarda a quantidade de bytes escritos
+    push rax
+
+    ; calcula o tamanho da string que queriamos gravar
+    lea rax, [rel buffer_hex]
+    push rax
+    call tamanho_string
+    add rsp, 8
+
+    ; recupera a quantidade escrita
+    pop rdx
+
+    ; compara os dois tamanhos
+    cmp rax, rdx
+    jne .erro_utf8
 
     ; volta para ler o proximo caractere
     jmp .proximo_byte
