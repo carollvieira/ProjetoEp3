@@ -543,6 +543,8 @@ decodifica_utf8:
     ;guarda os bits do primeiro byte
     movzx ebx, byte [PARAM2]
     and ebx, 0x1F
+    cmp ebx, 2
+    jb .erro
 
     ;o segundo byte do arquivo
     lea rax, [rbp-16]
@@ -554,7 +556,7 @@ decodifica_utf8:
     cmp rax, 1
     jne .erro
 
-    ;erifica se o segundo byte comeca com 10
+    ;verifica se o segundo byte comeca com 10
     movzx eax, byte [rbp-16]
     and eax, 0xC0
     cmp eax, 0x80
@@ -590,6 +592,22 @@ decodifica_utf8:
     cmp eax, 0x80
     jne .erro
 
+    ; evita sequencias de 3 bytes maiores que o necessario
+    cmp byte [PARAM2], 0xE0
+    jne .segundo_byte_ok
+
+    cmp byte [rbp-16], 0xA0
+    jb .erro
+
+.segundo_byte_ok:
+    cmp byte [PARAM2], 0xED
+    jne .continua_3
+
+    cmp byte [rbp-16], 0x9F
+    ja .erro
+
+.continua_3:
+
     ;junta os bits do segundo byte
     shl ebx, 6
     movzx eax, byte [rbp-16]
@@ -622,6 +640,10 @@ decodifica_utf8:
     jmp .fim
 
 .quatro_bytes:
+    ; o primeiro byte deve estar entre F0 e F4
+    cmp byte [PARAM2], 0xF4
+    ja .erro
+
     ; guarda os bits do primeiro byte
     movzx ebx, byte [PARAM2]
     and ebx, 0x07
@@ -644,6 +666,30 @@ decodifica_utf8:
     and eax, 0xC0
     cmp eax, 0x80
     jne .erro
+
+    ; verifica o limite do primeiro byte de continuacao
+
+    ; verifica o primeiro byte de continuacao
+    cmp byte [rbp-15], 3
+    jne .continua_4
+
+    ; se comeca com F0, precisa ser pelo menos 90
+    cmp byte [PARAM2], 0xF0
+    jne .verifica_f4
+
+    cmp byte [rbp-16], 0x90
+    jb .erro
+    jmp .continua_4
+
+.verifica_f4:
+    ; se comeca com F4, nao pode passar de 8F
+    cmp byte [PARAM2], 0xF4
+    jne .continua_4
+
+    cmp byte [rbp-16], 0x8F
+    ja .erro
+
+.continua_4:
 
     ; junta os seis bits ao resultado
     shl ebx, 6

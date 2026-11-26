@@ -64,3 +64,92 @@ printf '/tmp/ep3_entrada.txt\n/tmp/ep3_saida.txt\n' | ./tarefa3 > /dev/null
 diff -u /tmp/ep3_esperada.txt /tmp/ep3_saida.txt
 
 echo "Teste de varias quebras de linha passou"
+
+# testa uma sequencia UTF-8 invalida (overlong)
+printf '\xC0\x80' > /tmp/ep3_entrada.txt
+
+# o programa deve terminar com erro
+if printf '/tmp/ep3_entrada.txt\n/tmp/ep3_saida.txt\n' | ./tarefa3 > /dev/null; then
+    echo "Erro: o programa aceitou uma sequencia invalida"
+    exit 1
+fi
+
+# verifica se nada foi gravado
+if [ -s /tmp/ep3_saida.txt ]; then
+    echo "Erro: o programa gravou uma sequencia invalida"
+    exit 1
+fi
+
+echo "Teste de UTF-8 invalido passou"
+
+printf '\xE0\x80\x80' > /tmp/ep3_entrada.txt
+
+if printf '/tmp/ep3_entrada.txt\n/tmp/ep3_saida.txt\n' | ./tarefa3 > /dev/null; then
+    echo "Erro: aceitou UTF-8 invalido de 3 bytes"
+    exit 1
+fi
+
+if [ -s /tmp/ep3_saida.txt ]; then
+    echo "Erro: gravou uma sequencia invalida"
+    exit 1
+fi
+
+echo "Teste de UTF-8 invalido de 3 bytes passou"
+# testa uma sequencia invalida de 4 bytes
+printf '\xF0\x80\x80\x80' > /tmp/ep3_entrada.txt
+
+if printf '/tmp/ep3_entrada.txt\n/tmp/ep3_saida.txt\n' | ./tarefa3 > /dev/null; then
+    echo "Erro: aceitou UTF-8 invalido de 4 bytes"
+    exit 1
+fi
+
+if [ -s /tmp/ep3_saida.txt ]; then
+    echo "Erro: gravou uma sequencia invalida"
+    exit 1
+fi
+
+echo "Teste de UTF-8 invalido de 4 bytes passou"
+# testa um valor acima do limite do Unicode
+printf '\xF4\x90\x80\x80' > /tmp/ep3_entrada.txt
+
+if printf '/tmp/ep3_entrada.txt\n/tmp/ep3_saida.txt\n' | ./tarefa3 > /dev/null; then
+    echo "Erro: aceitou um valor acima do limite Unicode"
+    exit 1
+fi
+
+if [ -s /tmp/ep3_saida.txt ]; then
+    echo "Erro: gravou um valor Unicode invalido"
+    exit 1
+fi
+
+echo "Teste do limite maximo Unicode passou"
+# testa um codigo reservado do UTF-16
+printf '\xED\xA0\x80' > /tmp/ep3_entrada.txt
+
+if printf '/tmp/ep3_entrada.txt\n/tmp/ep3_saida.txt\n' | ./tarefa3 > /dev/null; then
+    echo "Erro: aceitou um surrogate UTF-16"
+    exit 1
+fi
+
+if [ -s /tmp/ep3_saida.txt ]; then
+    echo "Erro: gravou um surrogate invalido"
+    exit 1
+fi
+
+echo "Teste de surrogate UTF-16 passou"
+# testa os primeiros bytes invalidos F5, F6 e F7
+for byte in F5 F6 F7; do
+    printf '%b' "\\x${byte}\\x80\\x80\\x80" > /tmp/ep3_entrada.txt
+
+    if printf '/tmp/ep3_entrada.txt\n/tmp/ep3_saida.txt\n' | ./tarefa3 > /dev/null; then
+        echo "Erro: aceitou o byte $byte"
+        exit 1
+    fi
+
+    if [ -s /tmp/ep3_saida.txt ]; then
+        echo "Erro: gravou o byte invalido $byte"
+        exit 1
+    fi
+
+    echo "Teste do byte $byte passou"
+done
