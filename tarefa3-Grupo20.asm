@@ -129,9 +129,71 @@ _start:
     jl erro_abertura_saida
     mov [descr_saida], rax
 
-    ; TODO P3: implementar o loop UTF-8
-    ; TODO P3: chamar gera_string_hexadecimal
-    ; TODO P3: chamar grava_string_arquivo
+    ; le os bytes do arquivo de entrada
+.proximo_byte:
+    lea rax, [rel byte_arq]
+    push rax
+    push qword [rel descr_entrada]
+    call le_byte_arquivo
+    add rsp, 16
+
+    ; verifica se chegou ao fim do arquivo
+     cmp rax, 0
+    je .fim_leitura
+    jl .erro_utf8
+
+    ; pega o primeiro byte que foi lido
+    movzx eax, byte [rel byte_arq]
+
+    ; chama a funcao de decodificacao
+    push rax
+    push qword [rel descr_entrada]
+    call decodifica_utf8
+    add rsp, 16
+    ; verifica se houve erro na decodificacao
+    cmp rax, 0
+    jl .erro_utf8
+
+    ; transforma o codigo Unicode em hexadecimal
+    lea rdx, [rel buffer_hex]
+    push rdx
+    push rax
+    call gera_string_hexadecimal
+    add rsp, 16
+
+    ; grava o resultado no arquivo de saida
+    lea rax, [rel buffer_hex]
+    push rax
+    push qword [rel descr_saida]
+    call grava_string_arquivo
+    add rsp, 16
+
+
+    ; verifica se aconteceu um erro na escrita
+    cmp rax, 0
+    jl .erro_utf8
+
+    ; guarda a quantidade de bytes escritos
+    push rax
+
+    ; calcula o tamanho da string que queriamos gravar
+    lea rax, [rel buffer_hex]
+    push rax
+    call tamanho_string
+    add rsp, 8
+
+    ; recupera a quantidade escrita
+    pop rdx
+
+    ; compara os dois tamanhos
+    cmp rax, rdx
+    jne .erro_utf8
+
+    ; volta para ler o proximo caractere
+    jmp .proximo_byte
+
+.fim_leitura:
+
 
     ; Fecha os arquivos no caminho de sucesso
     push qword [descr_saida]
@@ -144,6 +206,20 @@ _start:
  
     jmp fim_programa
 
+.erro_utf8:
+    ;fecha os arquivos antes de sair
+    push qword [rel descr_saida]
+    call fecha_arquivo
+    add rsp, 8
+
+    push qword [rel descr_entrada]
+    call fecha_arquivo
+    add rsp, 8
+
+    ; encerra indicando erro
+    mov rax, SYS_EXIT
+    mov rdi, 1
+    syscall
 
 erro_abertura_saida:
     ; Fecha a entrada antes de tratar o erro da saida
@@ -449,8 +525,213 @@ grava_string_arquivo:
 ;Altera:RAX
 ;Retorno: Por meio de RAX:code point
 
+
 decodifica_utf8:
-    ;PARA FAZER: implementar
+    push rbp
+    mov rbp, rsp
+    push rbx
+    sub rsp, 8
+
+    ;primeiro byte
+    movzx eax, byte [PARAM2]
+
+    ;se for ASCII, ja temos o resultado
+    test al, 0x80
+    jz .fim
+
+    ; verifica se o caractere tem 2 bytes
+    mov ebx, eax
+    and ebx, 0xE0
+    cmp ebx, 0xC0
+    je .dois_bytes
+
+    ; verifica se o caractere tem 3 bytes
+    mov ebx, eax
+    and ebx, 0xF0
+    cmp ebx, 0xE0
+    je .tres_bytes
+
+    ; verifica se o caractere tem 4 bytes
+    mov ebx, eax
+    and ebx, 0xF8
+    cmp ebx, 0xF0
+    je .quatro_bytes
+
+    jmp .erro
+
+.dois_bytes:
+
+    ;guarda os bits do primeiro byte
+    movzx ebx, byte [PARAM2]
+    and ebx, 0x1F
+    cmp ebx, 2
+    jb .erro
+
+    ;o segundo byte do arquivo
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 1
+    jne .erro
+
+    ;verifica se o segundo byte comeca com 10
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ;junta os bits dos dois bytes
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or eax, ebx
+    jmp .fim
+
+
+.tres_bytes:
+    ; guarda os bits do primeiro byte
+    movzx ebx, byte [PARAM2]
+    and ebx, 0x0F
+
+    ; le o segundo byte
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    ;confere se conseguiu ler
+    cmp rax, 1
+    jne .erro
+
+    ;verifica se comeca com 10
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ; evita sequencias de 3 bytes maiores que o necessario
+    cmp byte [PARAM2], 0xE0
+    jne .segundo_byte_ok
+
+    cmp byte [rbp-16], 0xA0
+    jb .erro
+
+.segundo_byte_ok:
+    cmp byte [PARAM2], 0xED
+    jne .continua_3
+
+    cmp byte [rbp-16], 0x9F
+    ja .erro
+
+.continua_3:
+
+    ;junta os bits do segundo byte
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or ebx, eax
+
+    ;le o terceiro byte
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 1
+    jne .erro
+
+    ;verifica o terceiro byte
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ;junta os ultimos bits
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or ebx, eax
+
+    mov eax, ebx
+    jmp .fim
+
+.quatro_bytes:
+    ; o primeiro byte deve estar entre F0 e F4
+    cmp byte [PARAM2], 0xF4
+    ja .erro
+
+    ; guarda os bits do primeiro byte
+    movzx ebx, byte [PARAM2]
+    and ebx, 0x07
+
+    ; faltam ler tres bytes
+    mov byte [rbp-15], 3
+
+.proximo_byte_4:
+    lea rax, [rbp-16]
+    push rax
+    push qword [PARAM1]
+    call le_byte_arquivo
+    add rsp, 16
+
+    cmp rax, 1
+    jne .erro
+
+    ; verifica se o byte comeca com 10
+    movzx eax, byte [rbp-16]
+    and eax, 0xC0
+    cmp eax, 0x80
+    jne .erro
+
+    ; verifica o limite do primeiro byte de continuacao
+
+    ; verifica o primeiro byte de continuacao
+    cmp byte [rbp-15], 3
+    jne .continua_4
+
+    ; se comeca com F0, precisa ser pelo menos 90
+    cmp byte [PARAM2], 0xF0
+    jne .verifica_f4
+
+    cmp byte [rbp-16], 0x90
+    jb .erro
+    jmp .continua_4
+
+.verifica_f4:
+    ; se comeca com F4, nao pode passar de 8F
+    cmp byte [PARAM2], 0xF4
+    jne .continua_4
+
+    cmp byte [rbp-16], 0x8F
+    ja .erro
+
+.continua_4:
+
+    ; junta os seis bits ao resultado
+    shl ebx, 6
+    movzx eax, byte [rbp-16]
+    and eax, 0x3F
+    or ebx, eax
+
+    ; repete ate ler os tres bytes
+    dec byte [rbp-15]
+    jnz .proximo_byte_4
+
+    mov eax, ebx
+    jmp .fim
+
+.erro:
+    mov rax, -1
+
+.fim:
+    add rsp, 8
+    pop rbx
+    pop rbp
     ret
 
 ;Seção 6- Hexadecimal
