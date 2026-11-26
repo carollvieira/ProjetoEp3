@@ -168,6 +168,9 @@ _start:
     call grava_string_arquivo
     add rsp, 16
 
+    cmp rax, 0
+    jl .erro_utf8
+
     ; volta para ler o proximo caractere
     jmp .proximo_byte
 
