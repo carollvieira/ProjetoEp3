@@ -97,7 +97,7 @@ O código está em um único arquivo, dividido em seções, cada uma com um resp
     Cabeçalho e constantes & identificação, convenção de chamada, \texttt{\%define} & Maria Carolina \\
     Programa principal & \texttt{\_start}: leitura dos nomes, abertura, laço, fechamento & \pendente{nome} \\
     3 -- Terminal & \texttt{tamanho\_string}, \texttt{escreve\_string}, \texttt{le\_string} & Maria Carolina \\
-    4 -- Arquivos & \texttt{abre\_arquivo}, \texttt{fecha\_arquivo}, \texttt{le\_byte\_arquivo}, \texttt{grava\_string\_arquivo} & \pendente{nome} \\
+    4 -- Arquivos & \texttt{abre\_arquivo}, \texttt{fecha\_arquivo}, \texttt{le\_byte\_arquivo}, \texttt{grava\_string\_arquivo} & Mariana \\
     5 -- UTF-8 & \texttt{decodifica\_utf8} (auxiliar) & \pendente{nome} \\
     6 -- Hexadecimal & \texttt{gera\_string\_hexadecimal} & \pendente{nome} \\
     \bottomrule
@@ -156,9 +156,24 @@ programa com \texttt{sys\_exit}.
 
 \textbf{Makefile.} Criou o Makefile com os alvos de montagem, ligação e limpeza.
 
-\subsection{Mariana -- \pendente{papel}}
-\pendente{O que fez: funções implementadas, partes do \_start, testes, revisões.}
+\subsection{Mariana -- Manipulação de arquivos}
 
+\textbf{Funções implementadas.}
+\begin{itemize}[nosep]
+    \item \texttt{abre\_arquivo}: realiza a abertura dos arquivos de entrada e saída, retornando o descritor do arquivo ou um valor negativo em caso de erro.
+
+    \item \texttt{fecha\_arquivo}: fecha um arquivo a partir de seu descritor.
+
+    \item \texttt{le\_byte\_arquivo}: realiza a leitura de um byte do arquivo de entrada, permitindo identificar o final do arquivo (EOF).
+
+    \item \texttt{grava\_string\_arquivo}: escreve uma string no arquivo de saída, utilizando a função auxiliar \texttt{tamanho\_string} para determinar a quantidade de bytes a serem gravados.
+\end{itemize}
+
+\textbf{Programa principal.} Participou da integração das funções de manipulação de arquivos ao programa principal e do tratamento de erros de abertura.
+
+\textbf{Testes e integração.} Contribuiu para a resolução de conflitos entre branches e para a implementação do alvo \texttt{make test} no Makefile, destinado à comparação das saídas geradas com as saídas esperadas.
+
+\textbf{Documentação.} Documentou as funções implementadas, descrevendo seus parâmetros, retornos e funcionamento.
 \subsection{Gui -- \pendente{papel}}
 \pendente{O que fez.}
 
@@ -186,6 +201,7 @@ Cada função foi testada antes da integração, chamando-a a partir do \texttt{
 \end{tabularx}
 \end{center}
 
+Para verificar o funcionamento integrado das funções de manipulação de arquivos, foi executado o comando \texttt{make test} no GitHub Codespaces, na branch \texttt{develop}. O teste utilizou um arquivo de entrada contendo os caracteres ABC e comparou a saída gerada com a saída esperada por meio do comando \texttt{diff}. Não foram encontradas diferenças, e o teste foi concluído com sucesso, verificando a abertura, leitura e gravação dos arquivos durante a execução do programa.
 \subsection{Testes com os arquivos fornecidos}
 
 \begin{center}
@@ -255,16 +271,19 @@ Cada função foi testada antes da integração, chamando-a a partir do \texttt{
           serem usadas.
 \end{itemize}
 
-\pendente{Dificuldades dos outros integrantes (decodificação UTF-8, conversão hexadecimal, arquivos, integração).}
+\subsection{Manipulação de arquivos e integração}
 
-% -----------------------------------------------------------------------------
+\begin{itemize}[nosep]
+    \item \textbf{Tratamento de erros.} Foi necessário verificar os valores retornados pelas syscalls de abertura de arquivos para identificar possíveis erros.
+
+    \item \textbf{Integração do código.} Durante a integração da branch de manipulação de arquivos com a branch \texttt{develop}, ocorreram conflitos no Makefile e no arquivo Assembly, que foram resolvidos preservando as implementações dos integrantes.
+
+    \item \textbf{Ambiente de desenvolvimento.} A ausência do NASM no ambiente local dificultou a realização dos testes.
+\end{itemize}
+
 \section{Uso do Git}
 
-O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por
-tarefa (\texttt{infra}, \texttt{terminal}, \pendente{demais branches}). As alterações
-entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu
-apenas a versão final. O histórico de commits registra a contribuição de cada integrante.
-
+O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por tarefa (\texttt{infra}, \texttt{terminal}, \texttt{feat/arquivos}, \pendente{demais branches}). As alterações entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu apenas a versão final. O histórico de commits registra a contribuição de cada integrante.
 % -----------------------------------------------------------------------------
 \section{Conclusão}
 
