@@ -43,7 +43,7 @@
     \midrule
     Maria Carolina Sobral Vila Nova de Carvalho Vieira  \\
     Mariana Keiko Ishiy Côrrea \\
-    Luíz Guilherme de Oliveira Pelucio\\
+    Luís Guilherme de Oliveira Pelucio\\
     Eddy Rodrigues de Sousa \\
     \bottomrule
 \end{tabular}
@@ -95,10 +95,10 @@ O código está em um único arquivo, dividido em seções, cada uma com um resp
     \textbf{Seção} & \textbf{Conteúdo} & \textbf{Responsável} \\
     \midrule
     Cabeçalho e constantes & identificação, convenção de chamada, \texttt{\%define} & Maria Carolina \\
-    Programa principal & \texttt{\_start}: leitura dos nomes, abertura, laço, fechamento & \pendente{nome} \\
+    Programa principal & \texttt{\_start}: leitura dos nomes, abertura, laço, fechamento & Equipe (Gui: laço) \\
     3 -- Terminal & \texttt{tamanho\_string}, \texttt{escreve\_string}, \texttt{le\_string} & Maria Carolina \\
     4 -- Arquivos & \texttt{abre\_arquivo}, \texttt{fecha\_arquivo}, \texttt{le\_byte\_arquivo}, \texttt{grava\_string\_arquivo} & \pendente{nome} \\
-    5 -- UTF-8 & \texttt{decodifica\_utf8} (auxiliar) & \pendente{nome} \\
+    5 -- UTF-8 & \texttt{decodifica\_utf8} (auxiliar) & Luís Guilherme (Gui) \\
     6 -- Hexadecimal & \texttt{gera\_string\_hexadecimal} & Eddy Rodrigues \\
     \bottomrule
 \end{tabularx}
@@ -159,8 +159,42 @@ programa com \texttt{sys\_exit}.
 \subsection{Mariana -- \pendente{papel}}
 \pendente{O que fez: funções implementadas, partes do \_start, testes, revisões.}
 
-\subsection{Gui -- \pendente{papel}}
-\pendente{O que fez.}
+\subsection{Gui -- Decodificação UTF-8 e integração}
+
+\textbf{Função implementada.} Implementei a função
+\texttt{decodifica\_utf8(fd, primeiro\_byte)}, responsável por receber o
+primeiro byte de um caractere UTF-8 e retornar seu \emph{code point} Unicode
+em \texttt{RAX}. Para caracteres ASCII, de um byte, a função devolve o próprio
+valor. Nos caracteres de 2, 3 ou 4 bytes, ela lê os bytes restantes com
+\texttt{le\_byte\_arquivo}, remove os bits de identificação com máscaras
+binárias e combina os bits de dados usando deslocamentos e operações
+\texttt{or}.
+
+\textbf{Validação.} Também adicionei verificações para confirmar que os bytes
+de continuação começam com os bits \texttt{10}. A função rejeita sequências
+incompletas, codificações mais longas que o necessário (\emph{overlong}),
+valores reservados para \emph{surrogates} e valores acima de
+\texttt{U+10FFFF}. Quando encontra uma sequência inválida ou um erro de
+leitura, retorna um valor negativo para o programa principal tratar o erro.
+
+\textbf{Programa principal e integração.} Fiquei responsável pelo laço de
+processamento do \texttt{\_start}. Ele lê o primeiro byte de cada caractere,
+chama \texttt{decodifica\_utf8}, passa o valor obtido para
+\texttt{gera\_string\_hexadecimal} e grava a string no arquivo de saída com
+\texttt{grava\_string\_arquivo}. O laço termina quando a leitura indica fim
+de arquivo. Também acrescentei verificações para erros de leitura,
+decodificação e escrita, incluindo o caso em que são escritos menos bytes
+do que o tamanho da string. Nos casos de erro, o programa fecha os
+descritores abertos e termina com código de saída diferente de zero.
+
+\textbf{Testes.} Criei \texttt{testes/teste\_utf8.asm} para testar a função
+separadamente, com exemplos de caracteres de 1 a 4 bytes: \texttt{A},
+``ç'', o caractere \texttt{U+3042} e o emoji \texttt{U+1F60E}. Também criei
+\texttt{testes/teste\_limites.sh}, com testes para os limites das faixas
+UTF-8, arquivo vazio, ausência de quebra de linha no final, quebras de
+linha consecutivas e sequências inválidas. Depois da integração, executei
+os três testes de entrada fornecidos e os testes automatizados novamente
+na branch \texttt{develop}; todos passaram.
 
 \subsection{Eddy -- Conversão hexadecimal e testes}
 
@@ -259,6 +293,8 @@ Cada função foi testada antes da integração, chamando-a a partir do \texttt{
     \texttt{le\_string} & digitar \texttt{teste.txt} e reimprimir o buffer lido & nome reimpresso sem quebra de linha, o que confirma que o ENTER foi trocado pelo NUL \\
     \texttt{gera\_string\_hexadecimal} & chamada a partir de um \texttt{\_start} de teste, com os valores da tabela abaixo, imprimindo o buffer com \texttt{sys\_write} & saída igual à esperada em todos os casos \\
     
+    \texttt{decodifica\_utf8} & teste isolado com caracteres ASCII e sequências
+    UTF-8 de 2, 3 e 4 bytes & resultados corretos para todos os casos testados \\
     \pendente{outras funções} & \pendente{teste} & \pendente{resultado} \\
     \bottomrule
 \end{tabularx}
@@ -298,9 +334,9 @@ para escrever na saída padrão o conteúdo do buffer. Os casos testados foram:
     \toprule
     \textbf{Arquivo} & \textbf{O que testa} & \textbf{Resultado do \texttt{diff}} \\
     \midrule
-    \texttt{teste1\_ascii.txt} & letras, espaços, pontuação e quebra de linha & \pendente{} \\
-    \texttt{teste2\_multibyte.txt} & caracteres de 2, 3 e 4 bytes & \pendente{} \\
-    \texttt{teste3\_misto.txt} & acentos, pontuação, símbolos e várias linhas & \pendente{} \\
+    \texttt{teste1\_ascii.txt} & letras, espaços, pontuação e quebra de linha & sem diferenças \\
+    \texttt{teste2\_multibyte.txt} & caracteres de 2, 3 e 4 bytes & sem diferenças \\
+    \texttt{teste3\_misto.txt} & acentos, pontuação, símbolos e várias linhas & sem diferenças \\
     \bottomrule
 \end{tabularx}
 \end{center}
@@ -312,15 +348,23 @@ para escrever na saída padrão o conteúdo do buffer. Os casos testados foram:
     \toprule
     \textbf{Caso} & \textbf{Por quê} & \textbf{Resultado} \\
     \midrule
-    U+7F e U+80 & limite entre 1 e 2 bytes & \pendente{} \\
-    U+7FF e U+800 & limite entre 2 e 3 bytes & \pendente{} \\
-    U+FFFF e U+10000 & limite entre 3 e 4 bytes & \pendente{} \\
-    U+10FFFF & maior \emph{code point} (6 dígitos) & \pendente{} \\
-    arquivo vazio & o laço não deve executar & \pendente{} \\
-    arquivo sem LF no final & o último caractere deve ser processado & \pendente{} \\
+    U+7F e U+80 & limite entre 1 e 2 bytes & passou \\
+    U+7FF e U+800 & limite entre 2 e 3 bytes & passou \\
+    U+FFFF e U+10000 & limite entre 3 e 4 bytes & passou \\
+    U+10FFFF & maior \emph{code point} (6 dígitos) & passou \\
+    arquivo vazio & o laço não deve executar & passou \\
+    arquivo sem LF no final & o último caractere deve ser processado & passou \\
     \bottomrule
 \end{tabularx}
 \end{center}
+
+\textbf{Outros casos de UTF-8.} O script
+\texttt{testes/teste\_limites.sh} também verificou sequências inválidas
+(overlong, bytes de continuação incorretos, \emph{surrogates} e valores
+fora do intervalo Unicode), além de quebras de linha consecutivas. Todos
+esses testes passaram. Para verificar o tratamento de falhas de gravação,
+foi usado \texttt{/dev/full} como destino; o programa terminou com
+código de erro, como esperado.
 
 % -----------------------------------------------------------------------------
 \section{Dificuldades encontradas}
@@ -360,13 +404,30 @@ para escrever na saída padrão o conteúdo do buffer. Os casos testados foram:
           serem usadas.
 \end{itemize}
 
-\pendente{Dificuldades dos outros integrantes (decodificação UTF-8, conversão hexadecimal, arquivos, integração).}
+\subsection{Decodificação UTF-8 e integração (P3)}
+\begin{itemize}[nosep]
+    \item \textbf{Montagem dos caracteres.} Foi necessário separar os bits
+          de identificação dos bits que formam o \emph{code point} e combinar
+          os bytes com máscaras e deslocamentos, de forma diferente para
+          sequências de 1, 2, 3 e 4 bytes.
+    \item \textbf{Sequências inválidas.} Além de reconhecer o tamanho do
+          caractere, o decodificador precisava rejeitar bytes de continuação
+          incorretos, codificações \emph{overlong}, \emph{surrogates} e
+          valores fora do intervalo Unicode. Esses casos foram corrigidos
+          e incluídos nos testes automatizados.
+    \item \textbf{Fim de arquivo e erros.} No laço principal, foi necessário
+          diferenciar o fim normal da leitura de uma falha e verificar
+          também erros de gravação, inclusive escritas parciais. Os
+          testes ajudaram a confirmar o tratamento desses casos.
+\end{itemize}
+
+\pendente{Dificuldades dos demais integrantes (arquivos e conversão hexadecimal).}
 
 % -----------------------------------------------------------------------------
 \section{Uso do Git}
 
 O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por
-tarefa (\texttt{infra}, \texttt{terminal}, \pendente{demais branches}). As alterações
+tarefa (\texttt{infra}, \texttt{terminal}, \texttt{feat/utf8-p3}, \pendente{demais branches}). As alterações
 entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu
 apenas a versão final. O histórico de commits registra a contribuição de cada integrante.
 
