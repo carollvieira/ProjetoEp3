@@ -1,3 +1,6 @@
 *.o
 tarefa3
 testes/teste_utf8
+*.aux
+*.log
+*.out
