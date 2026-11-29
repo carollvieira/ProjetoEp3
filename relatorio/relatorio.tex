@@ -1,8 +1,5 @@
 % =============================================================================
 % Relatório - Tarefa 3 - MAC0216 - Grupo 20
-% Compilar com: pdflatex relatorio.tex   (ou abrir no Overleaf)
-% Tudo o que aparece em VERMELHO no PDF ainda precisa ser preenchido.
-% Para achar no código-fonte, procure por \pendente
 % =============================================================================
 \documentclass[11pt,a4paper]{article}
 
@@ -31,7 +28,7 @@
     {\Large \textbf{MAC0216 -- Técnicas de Programação I}}\\[0.4em]
     {\large Tarefa 3 -- Decodificador UTF-8 em NASM x86-64}\\[0.4em]
     Grupo 20 \quad\textbullet\quad Prof. Dr. Helder Oliveira\\[0.4em]
-    30 de Novembro de 2026
+    30 de novembro de 2026
 \end{center}
 
 \vspace{0.5em}
@@ -41,10 +38,10 @@
     \toprule
     \textbf{Integrante} & \textbf{NUSP} \\
     \midrule
-    Maria Carolina Sobral Vila Nova de Carvalho Vieira  \\
-    Mariana Keiko Ishiy Côrrea \\
-    Luís Guilherme de Oliveira Pelucio\\
-    Eddy Rodrigues de Sousa \\
+    Maria Carolina Sobral Vila Nova de Carvalho Vieira & 17863881 \\ 
+    Mariana Keiko Ishiy Côrrea & 17913330\\
+    Luís Guilherme de Oliveira Pelucio & 16015736\\
+    Eddy Rodrigues de Sousa & 17870076\\
     \bottomrule
 \end{tabular}
 \end{center}
@@ -118,8 +115,7 @@ Todas as funções seguem a mesma convenção, documentada no cabeçalho do cód
           (inclusive \texttt{RCX} e \texttt{R11}, que são alterados pela instrução \texttt{syscall}).
 \end{itemize}
 
-Como os slides da disciplina não definem a ordem de empilhamento, o grupo adotou a
-mesma ordem da linguagem C. \pendente{Registrar aqui se o professor confirmou ou corrigiu essa ordem.}
+Utilizamos a mesma ordem de empilhamento de funções da linguagem C. 
 
 Para facilitar a leitura, foram criadas constantes com \texttt{\%define} para os
 números das \emph{syscalls}, os descritores padrão, o caractere LF, os modos de
@@ -310,7 +306,6 @@ Cada função foi testada antes da integração, chamando-a a partir do \texttt{
     
     \texttt{decodifica\_utf8} & teste isolado com caracteres ASCII e sequências
     UTF-8 de 2, 3 e 4 bytes & resultados corretos para todos os casos testados \\
-    \pendente{outras funções} & \pendente{teste} & \pendente{resultado} \\
     \bottomrule
 \end{tabularx}
 \end{center}
@@ -449,10 +444,25 @@ código de erro, como esperado.
 
 \section{Uso do Git}
 
-O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por tarefa (\texttt{infra}, \texttt{terminal}, \texttt{feat/arquivos}, \texttt{feat/utf8-p3}, \pendente{demais branches}. As alterações entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu apenas a versão final. O histórico de commits registra a contribuição de cada integrante.
+O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por tarefa (\texttt{infra}, \texttt{terminal}, \texttt{feat/arquivos}, \texttt{feat/utf8-p3}, \texttt{feat/hex}).
+ As alterações entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu apenas a versão final.
+ O histórico de commits registra a contribuição de cada integrante.
 % -----------------------------------------------------------------------------
 \section{Conclusão}
+O programa faz essas 4 ações: lê um arquivo UTF-8, identifica sequências de
+1 a 4 bytes, reconstrói o \emph{code point} de cada caractere e grava seu valor em
+hexadecimal, um por linha. Todas as funções obrigatórias foram implementadas
+seguindo a convenção de passagem de parâmetros pela pilha, e o programa produziu
+saídas idênticas às de referência nos três arquivos de teste fornecidos, além de
+passar nos testes adicionais de casos-limite (fronteiras entre 1, 2, 3 e 4 bytes,
+arquivo vazio, arquivo sem quebra de linha final e maior \emph{code point} válido).
 
-\pendente{Conclusão do grupo.} (Quando você terminarem tudo, coloco isso)
+O trabalho ensinou os integrantes do grupo a utilizarem pilhas em chamada de 
+funções (prólogo, epílogo e preservação de registradores), as chamadas de sistema de
+leitura e escrita e a manipulação de bits necessária para decodificar UTF-8. Na
+organização, o uso de branches e \emph{pull requests} permitiu o desenvolvimento
+em paralelo.Como assembly é uma linguagem sensível, uma vez que mexe-se diretamente 
+com os registradores, a contruçào de funções e implementações de testes prévios, 
+foi essencial para o desenvolvimento do programa.
 
 \end{document}
