@@ -1,9 +1,8 @@
 ;tarefa3-Grupo20.asm
 ;Integrantes:
-;Mariana Keiko Ishiy Côrrea
 ;Mariana Keiko Ishiy Correa, Nusp: 17913330
-;Luíz Guilherme de Oliveira Pelucio
-;Eddy Rodrigues de Sousa
+;Luíz Guilherme de Oliveira Pelucio, Nusp:16015736
+;Eddy Rodrigues de Sousa, Nusp:17870076
 ;Maria Carolina Sobral Vila Nova de Carvalho Vieira, Nusp:17863881
 ;
 ;Descrição da tarefa: O programa lê um arquivo de texto codificado em UTF-8 e grava
