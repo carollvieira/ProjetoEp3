@@ -1,2 +1,8 @@
 *.o
 tarefa3
+testes/teste_utf8
+*.aux
+*.log
+*.out
+testes/teste_hex
+testes/teste_utf8
