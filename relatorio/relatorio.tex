@@ -43,7 +43,7 @@
     \midrule
     Maria Carolina Sobral Vila Nova de Carvalho Vieira  \\
     Mariana Keiko Ishiy Côrrea \\
-    Luíz Guilherme de Oliveira Pelucio\\
+    Luís Guilherme de Oliveira Pelucio\\
     Eddy Rodrigues de Sousa \\
     \bottomrule
 \end{tabular}
@@ -95,12 +95,12 @@ O código está em um único arquivo, dividido em seções, cada uma com um resp
     \textbf{Seção} & \textbf{Conteúdo} & \textbf{Responsável} \\
     \midrule
     Cabeçalho e constantes & identificação, convenção de chamada, \texttt{\%define} & Maria Carolina \\
-    Programa principal & \texttt{\_start}: leitura dos nomes, abertura, laço, fechamento & \pendente{nome} \\
+    Programa principal & \texttt{\_start}: leitura dos nomes, abertura, laço, fechamento & Equipe (Gui: laço) \\
     3 -- Terminal & \texttt{tamanho\_string}, \texttt{escreve\_string}, \texttt{le\_string} & Maria Carolina \\
     4 -- Arquivos & \texttt{abre\_arquivo}, \texttt{fecha\_arquivo}, \texttt{le\_byte\_arquivo}, \texttt{grava\_string\_arquivo} & Mariana \\
-    5 -- UTF-8 & \texttt{decodifica\_utf8} (auxiliar) & \pendente{nome} \\
-    6 -- Hexadecimal & \texttt{gera\_string\_hexadecimal} & \pendente{nome} \\
-    \bottomrule
+    5 -- UTF-8 & \texttt{decodifica\_utf8} (auxiliar) & Luis Guilherme (Gui) \\
+    6 -- Hexadecimal & \texttt{gera\_string\_hexadecimal} & Eddy Rodrigues \\
+      \bottomrule
 \end{tabularx}
 \end{center}
 
@@ -174,14 +174,125 @@ programa com \texttt{sys\_exit}.
 \textbf{Testes e integração.} Contribuiu para a resolução de conflitos entre branches e para a implementação do alvo \texttt{make test} no Makefile, destinado à comparação das saídas geradas com as saídas esperadas.
 
 \textbf{Documentação.} Documentou as funções implementadas, descrevendo seus parâmetros, retornos e funcionamento.
-\subsection{Gui -- \pendente{papel}}
-\pendente{O que fez.}
+\subsection{Gui -- Decodificação UTF-8 e integração}
 
-\subsection{Eddy -- \pendente{papel}}
-\pendente{O que fez.}
+\textbf{Função implementada.} Implementei a função
+\texttt{decodifica\_utf8(fd, primeiro\_byte)}, responsável por receber o
+primeiro byte de um caractere UTF-8 e retornar seu \emph{code point} Unicode
+em \texttt{RAX}. Para caracteres ASCII, de um byte, a função devolve o próprio
+valor. Nos caracteres de 2, 3 ou 4 bytes, ela lê os bytes restantes com
+\texttt{le\_byte\_arquivo}, remove os bits de identificação com máscaras
+binárias e combina os bits de dados usando deslocamentos e operações
+\texttt{or}.
+
+\textbf{Validação.} Também adicionei verificações para confirmar que os bytes
+de continuação começam com os bits \texttt{10}. A função rejeita sequências
+incompletas, codificações mais longas que o necessário (\emph{overlong}),
+valores reservados para \emph{surrogates} e valores acima de
+\texttt{U+10FFFF}. Quando encontra uma sequência inválida ou um erro de
+leitura, retorna um valor negativo para o programa principal tratar o erro.
+
+\textbf{Programa principal e integração.} Fiquei responsável pelo laço de
+processamento do \texttt{\_start}. Ele lê o primeiro byte de cada caractere,
+chama \texttt{decodifica\_utf8}, passa o valor obtido para
+\texttt{gera\_string\_hexadecimal} e grava a string no arquivo de saída com
+\texttt{grava\_string\_arquivo}. O laço termina quando a leitura indica fim
+de arquivo. Também acrescentei verificações para erros de leitura,
+decodificação e escrita, incluindo o caso em que são escritos menos bytes
+do que o tamanho da string. Nos casos de erro, o programa fecha os
+descritores abertos e termina com código de saída diferente de zero.
+
+\textbf{Testes.} Criei \texttt{testes/teste\_utf8.asm} para testar a função
+separadamente, com exemplos de caracteres de 1 a 4 bytes: \texttt{A},
+``ç'', o caractere \texttt{U+3042} e o emoji \texttt{U+1F60E}. Também criei
+\texttt{testes/teste\_limites.sh}, com testes para os limites das faixas
+UTF-8, arquivo vazio, ausência de quebra de linha no final, quebras de
+linha consecutivas e sequências inválidas. Depois da integração, executei
+os três testes de entrada fornecidos e os testes automatizados novamente
+na branch \texttt{develop}; todos passaram.
+
+\subsection{Eddy -- Conversão hexadecimal e testes}
+
+\textbf{Função implementada.} \texttt{gera\_string\_hexadecimal(valor, buffer)}:
+converte o \emph{code point} recebido em hexadecimal maiúsculo, com o prefixo
+\texttt{0x} e sem zeros à esquerda, e grava o resultado no buffer, seguido de LF
+e NUL. O parâmetro \texttt{valor} fica em \texttt{[rbp+16]} e o endereço do
+\texttt{buffer} em \texttt{[rbp+24]}, conforme a convenção do grupo.
+
+\textbf{Tabela.} Na seção \texttt{.data} definimos a tabela
+\texttt{tabela db '0123456789ABCDEF'}, que contém os dígitos hexadecimais.
+Como o valor de cada nibble (de 0 a 15) coincide com a posição do seu dígito
+na tabela, usamos o nibble como índice para encontrar o caractere
+correspondente, sem precisar comparar o nibble com cada dígito.
+
+\textbf{Prólogo e registradores.} Inicialmente, empilhamos o \texttt{rbp} e
+atribuímos a ele o valor de \texttt{rsp}, salvando o \texttt{rbp} original e
+fixando uma referência para acessar os parâmetros. Em seguida, salvamos com
+\texttt{push} todos os registradores que a função usa, para devolver ao programa
+principal os valores originais ao final. Os papéis dos registradores são:
+
+\begin{itemize}[nosep]
+    \item \texttt{rbx}: endereço da tabela;
+    \item \texttt{rcx}: cópia do deslocamento, pois o \texttt{shr} com contador variável exige o valor em \texttt{cl};
+    \item \texttt{r8}: valor original (primeiro parâmetro);
+    \item \texttt{r10}: caractere hexadecimal extraído da tabela;
+    \item \texttt{r12}: indica se já encontramos o primeiro dígito significativo (0 = não, 1 = sim);
+    \item \texttt{r13}: nibble extraído;
+    \item \texttt{r14}: deslocamento atual, que controla o laço;
+    \item \texttt{r15}: posição atual no buffer.
+\end{itemize}
+
+\textbf{Funcionamento.} Para converter o valor, escrevemos \texttt{'0'} e
+\texttt{'x'} no início do buffer e atribuímos 0 a \texttt{r12} e 20 a
+\texttt{r14}. O valor 20 vem do maior \emph{code point}, 0x10FFFF, que tem 6
+dígitos hexadecimais: o nibble mais significativo fica 20 bits à direita da
+posição zero. Depois, um laço percorre os nibbles do mais significativo ao
+menos significativo, e termina quando \texttt{r14} chega a zero. Em cada
+iteração, extraímos um nibble assim:
+
+\begin{enumerate}[nosep]
+    \item copiamos o valor original para \texttt{r13}, preservando o conteúdo de \texttt{r8};
+    \item copiamos o deslocamento \texttt{r14} para \texttt{rcx};
+    \item deslocamos \texttt{r13} para a direita com \texttt{shr r13, cl};
+    \item mantemos apenas os quatro bits menos significativos com \texttt{and r13, 0xF}, o que isola o nibble desejado.
+\end{enumerate}
+
+Por exemplo, o valor 0x7F tem seis nibbles: 0, 0, 0, 0, 7 e F. Nas quatro
+primeiras iterações (deslocamentos 20, 16, 12 e 8), o nibble extraído é 0 e ele
+é descartado. Com deslocamento 4, extraímos o 7 e, com deslocamento 0, extraímos
+o F, e os dois são escritos, o que resulta em \texttt{0x7F}.
+
+\textbf{Decisão de escrever o nibble.} Depois de extrair o nibble, ele é
+escrito no buffer se pelo menos uma destas condições for verdadeira:
+
+\begin{enumerate}[nosep]
+    \item o nibble é diferente de zero;
+    \item \texttt{r12} indica que já escrevemos algum dígito significativo, o que garante que os zeros no meio do número sejam escritos (por exemplo, o 0 de 0x10);
+    \item estamos no último nibble (\texttt{r14} igual a zero), o que garante que o valor 0 seja escrito como \texttt{0x0}, e não como \texttt{0x}.
+\end{enumerate}
+
+Se nenhuma condição for verdadeira, ignoramos o nibble (é um zero à esquerda) e
+avançamos para o próximo. Quando decidimos escrever, usamos o valor do nibble
+como índice da tabela: \texttt{mov r10b, [rbx + r13]}. Assim, para
+\texttt{r13} igual a 7, acessamos a posição 7 da tabela e obtemos o caractere
+\texttt{'7'}. Depois, armazenamos esse caractere na posição atual do buffer,
+avançamos \texttt{r15} e atribuímos 1 a \texttt{r12}.
+
+No fim de cada iteração, verificamos se \texttt{r14} é zero. Se for, saímos do
+laço. Caso contrário, subtraímos 4 de \texttt{r14}, já que cada nibble tem 4
+bits, e repetimos o processo.
+
+\textbf{Epílogo.} Ao sair do laço, adicionamos o LF e o NUL ao buffer. Depois,
+usamos \texttt{pop} para recuperar os registradores na ordem inversa da
+usada nos \texttt{push}, recuperamos o \texttt{rbp} e retornamos com \texttt{ret}.
+
+\textbf{Testes.} A função foi testada isoladamente com os casos-limite de
+cada faixa de \emph{code point}; o procedimento e os resultados estão na
+seção \ref{sec:testes}.
 
 
-\section{Testes realizados}
+
+\section{Testes realizados}\label{sec:testes}
 
 \subsection{Testes das funções isoladas}
 
@@ -195,13 +306,43 @@ Cada função foi testada antes da integração, chamando-a a partir do \texttt{
     \texttt{tamanho\_string} & resultado devolvido como código de saída do programa (\texttt{echo \$?}), com as duas mensagens do programa & 37 para a mensagem de entrada e 36 para a de saída, que tem 35 caracteres: o ``í'' ocupa 2 bytes em UTF-8 e a função conta bytes \\
     \texttt{escreve\_string} & exibir as duas mensagens & ambas exibidas por completo, com o acento de ``saída'' correto \\
     \texttt{le\_string} & digitar \texttt{teste.txt} e reimprimir o buffer lido & nome reimpresso sem quebra de linha, o que confirma que o ENTER foi trocado pelo NUL \\
+    \texttt{gera\_string\_hexadecimal} & chamada a partir de um \texttt{\_start} de teste, com os valores da tabela abaixo, imprimindo o buffer com \texttt{sys\_write} & saída igual à esperada em todos os casos \\
     
+    \texttt{decodifica\_utf8} & teste isolado com caracteres ASCII e sequências
+    UTF-8 de 2, 3 e 4 bytes & resultados corretos para todos os casos testados \\
     \pendente{outras funções} & \pendente{teste} & \pendente{resultado} \\
     \bottomrule
 \end{tabularx}
 \end{center}
 
 Para verificar o funcionamento integrado das funções de manipulação de arquivos, foi executado o comando \texttt{make test} no GitHub Codespaces, na branch \texttt{develop}. O teste utilizou um arquivo de entrada contendo os caracteres ABC e comparou a saída gerada com a saída esperada por meio do comando \texttt{diff}. Não foram encontradas diferenças, e o teste foi concluído com sucesso, verificando a abertura, leitura e gravação dos arquivos durante a execução do programa.
+\textbf{Teste de \texttt{gera\_string\_hexadecimal}.} Para testar a função
+isoladamente, envolvemos o \texttt{\_start} do arquivo principal em
+\texttt{\%ifndef TESTE} e criamos o arquivo \texttt{testes/teste\_hex.asm}, que
+define \texttt{TESTE}, inclui o arquivo principal e tem o próprio \texttt{\_start}.
+Em cada teste, atribuímos a \texttt{rax} o valor que queremos converter e a
+\texttt{rdi} o endereço de \texttt{buffer\_hex}. Depois, empilhamos \texttt{rdi} e em
+seguida \texttt{rax} (o último parâmetro primeiro, conforme a convenção), chamamos
+\texttt{gera\_string\_hexadecimal} e somamos 16 a \texttt{rsp}. Isso limpa os dois
+parâmetros da pilha: como \texttt{rsp} aponta para o topo da pilha, ao deslocá-lo em
+16 bytes descartamos o espaço ocupado por eles. Ao final, usamos \texttt{sys\_write}
+para escrever na saída padrão o conteúdo do buffer. Os casos testados foram:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{lYl}
+    \toprule
+    \textbf{Caso} & \textbf{Por quê} & \textbf{Saída obtida} \\
+    \midrule
+    0 & menor valor; o último nibble é sempre escrito & \texttt{0x0} \\
+    U+7F e U+80 & limite entre 1 e 2 bytes & \texttt{0x7F} e \texttt{0x80} \\
+    U+E7 & caractere ``ç'', do exemplo do enunciado & \texttt{0xE7} \\
+    U+7FF e U+800 & limite entre 2 e 3 bytes & \texttt{0x7FF} e \texttt{0x800} \\
+    U+FFFF e U+10000 & limite entre 3 e 4 bytes & \texttt{0xFFFF} e \texttt{0x10000} \\
+    U+10FFFF & maior \emph{code point} (6 dígitos hex) & \texttt{0x10FFFF} \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
 \subsection{Testes com os arquivos fornecidos}
 
 \begin{center}
@@ -209,9 +350,9 @@ Para verificar o funcionamento integrado das funções de manipulação de arqui
     \toprule
     \textbf{Arquivo} & \textbf{O que testa} & \textbf{Resultado do \texttt{diff}} \\
     \midrule
-    \texttt{teste1\_ascii.txt} & letras, espaços, pontuação e quebra de linha & \pendente{} \\
-    \texttt{teste2\_multibyte.txt} & caracteres de 2, 3 e 4 bytes & \pendente{} \\
-    \texttt{teste3\_misto.txt} & acentos, pontuação, símbolos e várias linhas & \pendente{} \\
+    \texttt{teste1\_ascii.txt} & letras, espaços, pontuação e quebra de linha & sem diferenças \\
+    \texttt{teste2\_multibyte.txt} & caracteres de 2, 3 e 4 bytes & sem diferenças \\
+    \texttt{teste3\_misto.txt} & acentos, pontuação, símbolos e várias linhas & sem diferenças \\
     \bottomrule
 \end{tabularx}
 \end{center}
@@ -223,15 +364,23 @@ Para verificar o funcionamento integrado das funções de manipulação de arqui
     \toprule
     \textbf{Caso} & \textbf{Por quê} & \textbf{Resultado} \\
     \midrule
-    U+7F e U+80 & limite entre 1 e 2 bytes & \pendente{} \\
-    U+7FF e U+800 & limite entre 2 e 3 bytes & \pendente{} \\
-    U+FFFF e U+10000 & limite entre 3 e 4 bytes & \pendente{} \\
-    U+10FFFF & maior \emph{code point} (6 dígitos) & \pendente{} \\
-    arquivo vazio & o laço não deve executar & \pendente{} \\
-    arquivo sem LF no final & o último caractere deve ser processado & \pendente{} \\
+    U+7F e U+80 & limite entre 1 e 2 bytes & passou \\
+    U+7FF e U+800 & limite entre 2 e 3 bytes & passou \\
+    U+FFFF e U+10000 & limite entre 3 e 4 bytes & passou \\
+    U+10FFFF & maior \emph{code point} (6 dígitos) & passou \\
+    arquivo vazio & o laço não deve executar & passou \\
+    arquivo sem LF no final & o último caractere deve ser processado & passou \\
     \bottomrule
 \end{tabularx}
 \end{center}
+
+\textbf{Outros casos de UTF-8.} O script
+\texttt{testes/teste\_limites.sh} também verificou sequências inválidas
+(overlong, bytes de continuação incorretos, \emph{surrogates} e valores
+fora do intervalo Unicode), além de quebras de linha consecutivas. Todos
+esses testes passaram. Para verificar o tratamento de falhas de gravação,
+foi usado \texttt{/dev/full} como destino; o programa terminou com
+código de erro, como esperado.
 
 % -----------------------------------------------------------------------------
 \section{Dificuldades encontradas}
@@ -271,6 +420,23 @@ Para verificar o funcionamento integrado das funções de manipulação de arqui
           serem usadas.
 \end{itemize}
 
+\subsection{Decodificação UTF-8 e integração (P3)}
+\begin{itemize}[nosep]
+    \item \textbf{Montagem dos caracteres.} Foi necessário separar os bits
+          de identificação dos bits que formam o \emph{code point} e combinar
+          os bytes com máscaras e deslocamentos, de forma diferente para
+          sequências de 1, 2, 3 e 4 bytes.
+    \item \textbf{Sequências inválidas.} Além de reconhecer o tamanho do
+          caractere, o decodificador precisava rejeitar bytes de continuação
+          incorretos, codificações \emph{overlong}, \emph{surrogates} e
+          valores fora do intervalo Unicode. Esses casos foram corrigidos
+          e incluídos nos testes automatizados.
+    \item \textbf{Fim de arquivo e erros.} No laço principal, foi necessário
+          diferenciar o fim normal da leitura de uma falha e verificar
+          também erros de gravação, inclusive escritas parciais. Os
+          testes ajudaram a confirmar o tratamento desses casos.
+\end{itemize}
+
 \subsection{Manipulação de arquivos e integração}
 
 \begin{itemize}[nosep]
@@ -283,7 +449,7 @@ Para verificar o funcionamento integrado das funções de manipulação de arqui
 
 \section{Uso do Git}
 
-O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por tarefa (\texttt{infra}, \texttt{terminal}, \texttt{feat/arquivos}, \pendente{demais branches}). As alterações entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu apenas a versão final. O histórico de commits registra a contribuição de cada integrante.
+O desenvolvimento usou uma branch \texttt{develop} para integração e uma branch por tarefa (\texttt{infra}, \texttt{terminal}, \texttt{feat/arquivos}, \texttt{feat/utf8-p3}, \pendente{demais branches}. As alterações entraram na \texttt{develop} por meio de \emph{pull requests}, e a \texttt{main} recebeu apenas a versão final. O histórico de commits registra a contribuição de cada integrante.
 % -----------------------------------------------------------------------------
 \section{Conclusão}
 
